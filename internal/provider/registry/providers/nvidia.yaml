@@ -24,6 +24,9 @@ providers:
       # embedding/安全守卫/翻译等非对话模型不登记；探测 20s 仍无响应的
       # （moonshotai/kimi-k3.1-pro、z-ai/glm-5.3-flash、
       # mistralai/mistral-large-4-1t-a52b）暂不登记为免费。
+      # 2026-12-07 每周扫描 #9 复核：z-ai/glm-5.3-flash 经生产网关
+      # 实测 200（4.0s）新登记；kimi-k3.1-pro 仍 503 upstream_5xx
+      # （列在清单但不真正提供服务），继续不登记。
       - id: nvidia/nemotron-3-ultra-550b-a55b
         price_in: 0
         price_out: 0
@@ -43,5 +46,8 @@ providers:
         price_in: 0
         price_out: 0
       - id: minimaxai/minimax-m3.1-flash
+        price_in: 0
+        price_out: 0
+      - id: z-ai/glm-5.3-flash
         price_in: 0
         price_out: 0

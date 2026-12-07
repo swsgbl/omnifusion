@@ -15,11 +15,19 @@ providers:
     # >0，旧登记的 sao10k/l3-euryale-70b 已下线（400 unavailable），
     # "20+ 免费模型"不再成立。匿名调用 turbo 档（gpt-oss:20b、
     # codestral-latest）回 200；pro 档匿名回 401 "Missing API key"。
-    free_tier: 匿名可调 turbo 档（gpt-oss:20b、codestral-latest）；pro 档需 key，按 token 计费
+    # 2026-12-07 每周扫描 #9 复核（清单 92 个）：turbo 档换血——
+    # codestral-latest 已 400 unavailable 删掉；新增 gemma4:31b
+    # （匿名 200 实测）与 mistral-Nemo-Instruct-2407（探测回 429
+    # "free token allowance reached"，证明在匿名免费车道，额度系
+    # 探测自身耗尽）；gpt-oss:20b 匿名 200 复验通过。
+    free_tier: 匿名可调 turbo 档（gpt-oss:20b、gemma4:31b、mistral-Nemo-Instruct-2407）；pro 档需 key，按 token 计费
     models:
       - id: gpt-oss:20b
         price_in: 0
         price_out: 0
-      - id: codestral-latest
+      - id: gemma4:31b
+        price_in: 0
+        price_out: 0
+      - id: mistral-Nemo-Instruct-2407
         price_in: 0
         price_out: 0

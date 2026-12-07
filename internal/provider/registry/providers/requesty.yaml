@@ -1,0 +1,39 @@
+providers:
+  - id: requesty
+    kind: openai_compat
+    display_name: Requesty
+    # 聚合面：同 key 后路由 799 个多路上游模型（bedrock/… 前缀），429
+    # 是"某个模型背后的上游在限流"，不是账户级限额——路由层把限流
+    # 隔离收敛到模型。
+    aggregator: true
+    base_url: https://router.requesty.ai/v1
+    auth_style: bearer
+    key_env: REQUESTY_API_KEY
+    signup_url: https://app.requesty.ai/sign-up
+    capabilities:
+      input: [text]
+      output: [text]
+      features: []
+    # 2026-12-07 每周扫描 #9 收录：官方首页实锤——免费层内免费模型
+    # 200 请求/天，"get started for free"，未要求信用卡；官方
+    # /v1/models 公开列出 799 个模型，其中 input/output 双 0 价 4 个
+    #（2026-12-07 实测拉取）。付费按量另加 5% 路由费。欧盟区另有
+    # router.eu.requesty.ai。0 价模型仍需注册 key，非免密。
+    free_tier: 免费模型 200 请求/天（免费层，需注册 key，官方口径）
+    models:
+      - id: nvidia/nemotron-3.5-lightning-30b-a3b
+        context_window: 1048576
+        price_in: 0
+        price_out: 0
+      - id: nvidia/nemotron-3-ultra-550b-a55b
+        context_window: 1048576
+        price_in: 0
+        price_out: 0
+      - id: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning
+        context_window: 131072
+        price_in: 0
+        price_out: 0
+      - id: google/gemma-4-31b-it
+        context_window: 262144
+        price_in: 0
+        price_out: 0

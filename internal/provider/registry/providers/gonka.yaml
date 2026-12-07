@@ -1,0 +1,33 @@
+providers:
+  - id: gonka
+    kind: openai_compat
+    display_name: Gonka Broker
+    base_url: https://proxy.gonkabroker.com/v1
+    auth_style: bearer
+    key_env: GONKA_API_KEY
+    signup_url: https://app.gonkabroker.com/signup
+    capabilities:
+      input: [text]
+      output: [text]
+      features: []
+    # 2026-12-07 每周扫描 #9 收录：官方 free-llm-api 页实锤——每自然月
+    # 1 日重置"至少 1M tokens"任意模型额度（按最贵模型折算，便宜模型
+    # 更多），无需信用卡（充值才绑卡）；注册走邮箱/Google。免费请求
+    # 限速"公平使用"，具体数值官方未公布。官方 /v1/models 公开且自带
+    # 定价：三个对话模型 $0.10-0.12/1M、一个 embedding（不登记），
+    # 额度内按 $0 登记（同 NVIDIA 开发者积分口径）。Anthropic 兼容面
+    # 是 https://proxy.gonkabroker.com（不带 /v1），key 前缀 gnk-prx-。
+    free_tier: 每自然月重置 ≥1M tokens（任意模型，按最贵模型折算）；充值才需绑卡
+    models:
+      - id: MiniMaxAI/MiniMax-M2.7
+        context_window: 204800
+        price_in: 0
+        price_out: 0
+      - id: deepseek-ai/DeepSeek-V4-Flash-0731
+        context_window: 400000
+        price_in: 0
+        price_out: 0
+      - id: zai-org/GLM-5.3-Flash
+        context_window: 400000
+        price_in: 0
+        price_out: 0

@@ -11,9 +11,9 @@ import (
 
 var expectedIDs = []string{
 	"agnes", "ai21", "aionlabs", "anthropic", "ark", "cerebras", "chutes", "cloudflare", "cohere",
-	"deepseek", "gemini", "glhf", "groq", "huggingface", "hunyuan", "kilo", "llm7",
+	"deepseek", "gemini", "glhf", "gonka", "groq", "huggingface", "hunyuan", "kilo", "llm7",
 	"mimo", "mistral", "modelscope", "nebius", "nscale", "nvidia", "ollama", "ollama-cloud",
-	"opencode-zen", "openrouter", "ovhcloud", "qianfan", "qwen", "qwen-intl", "sambanova", "siliconflow", "spark",
+	"opencode-zen", "openrouter", "ovhcloud", "qianfan", "qwen", "qwen-intl", "requesty", "sambanova", "siliconflow", "spark",
 	"together", "vercel", "xai", "zhipu",
 }
 

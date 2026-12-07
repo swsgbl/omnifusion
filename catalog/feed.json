@@ -1,6 +1,6 @@
 {
-  "version": 7,
-  "generated_at": 1795686551,
+  "version": 8,
+  "generated_at": 1796649621,
   "providers": {
     "sambanova": {
       "models": [
@@ -59,7 +59,8 @@
         {"id": "minimaxai/minimax-m3.1-flash", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
         {"id": "nvidia/nemotron-3.5-lightning-30b-a3b", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
         {"id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
-        {"id": "nvidia/nemotron-3.5-bolt-e4b", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0}
+        {"id": "nvidia/nemotron-3.5-bolt-e4b", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "z-ai/glm-5.3-flash", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0}
       ]
     },
     "modelscope": {
@@ -93,7 +94,6 @@
     "openrouter": {
       "models": [
         {"id": "nvidia/nemotron-3-ultra-550b-a55b:free", "ctx_len": 1000000, "status": "probation", "capability": 82, "price_in": 0, "price_out": 0},
-        {"id": "inclusionai/ling-3.2-flash:free", "ctx_len": 1048576, "status": "probation", "capability": 68},
         {"id": "liquid/lfm-3-1.7b:free", "ctx_len": 262144, "status": "probation", "capability": 45, "price_in": 0, "price_out": 0},
         {"id": "google/gemma-4-31b-it:free", "ctx_len": 262144, "status": "probation", "capability": 65},
         {"id": "google/gemma-4-26b-a4b-it:free", "ctx_len": 262144, "status": "probation", "capability": 62},
@@ -102,8 +102,7 @@
         {"id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "ctx_len": 256000, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
         {"id": "openrouter/free", "ctx_len": 200000, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
         {"id": "particle-ai/particle-1:free", "ctx_len": 1048576, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
-        {"id": "recursive/flint-v1.0:free", "ctx_len": 262144, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
-        {"id": "baidu/ernie-5.5-flash-preview:free", "ctx_len": 1024000, "status": "probation", "capability": 0}
+        {"id": "recursive/flint-v1.1:free", "ctx_len": 262144, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0}
       ]
     },
     "huggingface": {
@@ -117,17 +116,14 @@
     "kilo": {
       "models": [
         {"id": "nvidia/nemotron-3-ultra-550b-a55b:free", "status": "probation", "capability": 82, "price_in": 0, "price_out": 0},
-        {"id": "nvidia/nemotron-3.5-super-vl:free", "status": "probation", "capability": 76},
-        {"id": "inclusionai/ling-3.2-flash:free", "status": "probation", "capability": 68},
+        {"id": "nvidia/nemotron-3.5-super-vl:free", "status": "probation", "capability": 76, "price_in": 0, "price_out": 0},
         {"id": "liquid/lfm-3-1.7b:free", "status": "probation", "capability": 45, "price_in": 0, "price_out": 0},
         {"id": "kilo-auto/free", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
         {"id": "nvidia/nemotron-3.5-lightning:free", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
         {"id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
         {"id": "openrouter/free", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
         {"id": "particle-ai/particle-1:free", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
-        {"id": "recursive/flint-v1.0:free", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
-        {"id": "reflection/beam-free", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
-        {"id": "baidu/ernie-5.5-flash-preview:free", "status": "probation", "capability": 0},
+        {"id": "recursive/flint-v1.1:free", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
         {"id": "stealth/glyph-cluster", "status": "probation", "capability": 0}
       ]
     },
@@ -140,7 +136,23 @@
     "llm7": {
       "models": [
         {"id": "gpt-oss:20b", "status": "probation", "capability": 66, "price_in": 0, "price_out": 0},
-        {"id": "codestral-latest", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0}
+        {"id": "gemma4:31b", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "mistral-Nemo-Instruct-2407", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0}
+      ]
+    },
+    "gonka": {
+      "models": [
+        {"id": "MiniMaxAI/MiniMax-M2.7", "ctx_len": 204800, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "deepseek-ai/DeepSeek-V4-Flash-0731", "ctx_len": 400000, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "zai-org/GLM-5.3-Flash", "ctx_len": 400000, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0}
+      ]
+    },
+    "requesty": {
+      "models": [
+        {"id": "nvidia/nemotron-3.5-lightning-30b-a3b", "ctx_len": 1048576, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "nvidia/nemotron-3-ultra-550b-a55b", "ctx_len": 1048576, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "ctx_len": 131072, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "google/gemma-4-31b-it", "ctx_len": 262144, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0}
       ]
     }
   }

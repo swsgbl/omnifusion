@@ -2,6 +2,34 @@
 
 本文件记录用户可感知的变更；格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号语义化（SemVer）。
 
+## [v0.1.42] - 2026-12-07
+
+每周免费厂商扫描 #9：新增 Gonka Broker 与 Requesty 两家免费层厂商（38 → 40）；Kilo 免费池、LLM7 turbo 档、NVIDIA 与 OpenRouter 条目按 2026-12-07 实测轮换；签名目录 v8。
+> EN: Weekly free-provider scan #9: adds Gonka Broker and Requesty as free-tier providers (38 → 40); rotates the Kilo free pool, LLM7 turbo lane, and NVIDIA/OpenRouter entries from live listings and real probes on 2026-12-07 — signed catalog v8.
+
+### 新增厂商（免费层均有官方证据）
+
+- **Gonka Broker**（`proxy.gonkabroker.com/v1`，OpenAI/Anthropic 双兼容）：官方 free-llm-api 页实锤——每自然月 1 日重置"至少 1M tokens"任意模型额度（按最贵模型折算，便宜模型更多），无需信用卡（充值才绑卡），邮箱/Google 注册。官方 `/v1/models` 公开自带定价，登记三个对话模型（MiniMax-M2.7、DeepSeek-V4-Flash-0731、GLM-5.3-Flash，$0.10-0.12/1M，额度内 $0）。
+- **Requesty**（`router.requesty.ai/v1`，聚合路由面）：官方首页实锤免费层免费模型 200 请求/天；官方 `/v1/models` 公开列出 799 个模型，其中 input/output 双 0 价 4 个（nemotron-3.5-lightning / 3-ultra / 3-nano-omni、gemma-4-31b-it）。0 价模型仍需注册 key，登记为聚合面（429 收敛到模型）。
+
+### 在册厂商轮换（2026-12-07 实测）
+
+- **Kilo 免费池**（9 个，全部逐模型实测）：`reflection/beam-free` 已从清单消失（beam-1.0-501b 转付费）删掉；`flint-v1.0:free` 升版为 `flint-v1.1:free`（200）；`super-vl:free` 本轮探测 200 转正式免费车道。`scaledown/toolcall:free` 存在且免密但普通对话请求回 400（专用工具模型），不登记。
+- **LLM7 turbo 档**：`codestral-latest` 已 400 unavailable 删掉；新增 `gemma4:31b`（匿名 200 实测）与 `mistral-Nemo-Instruct-2407`（探测回 429 "free token allowance reached"，证明在匿名免费车道）；`gpt-oss:20b` 匿名 200 复验通过。
+- **NVIDIA NIM**：新增 `z-ai/glm-5.3-flash`（经生产网关实测 200，4.0s）；`moonshotai/kimi-k3.1-pro` 仍 503 upstream_5xx（列在清单但不真正提供服务），继续不登记。
+- **OpenRouter**：`ling-3.2-flash:free` 与 `ernie-5.5-flash-preview:free` 离开免费清单（转付费）；`flint-v1.0:free` 轮换为 `flint-v1.1:free`；`openrouter/free` 健在（0/0）。
+
+### 目录
+
+- 签名目录 v8：17 厂商 85 模型（v7 为 15/81），新增 gonka、requesty 两个来源；内置种子同步 v8。未触及的厂商块与 v7 逐字节一致。
+
+### 本轮不收录（红线：证据不足或模型 id 无法核实）
+
+- **AxForge**：官方定价页确认每 30 天循环 3M 免费 tokens（过卡检不扣款），但 `/v1/models` 需 key、文档站不可达，精确模型 id 无法核实——进观察名单。
+- **Inpherio**：官方确认免费层（100 次/天、邮箱验证、免卡、OpenAI 兼容，175 模型），但免费模型以 "Free*" 徽标展示在 JS 渲染的市集页，静态抓取拿不到可登记的精确免费模型清单——进观察名单。
+- **Runcrate**：官网定价页无免费层表述（"GLM 5.3 Free" 仅为模型名），仅第三方清单单方声称——不加。
+- **Cline**：免费模型仅限其 IDE 内使用，不对外开放 API——不适用。
+
 ## [v0.1.41] - 2026-11-26
 
 修复"应用用不了"的一组路由缺陷：一个模型出问题不再拖死整家厂商，目录里已下线的模型不再被反复重试，免费安全网改用上游实时清单；并按实测刷新签名目录（v7）与五家厂商的登记。
@@ -31,7 +59,6 @@
 ### 工程说明
 
 - 新增 19 个测试覆盖上述规则（隔离粒度、建连失败熔断、目录选模、免费池、失败摘要、换 key 清隔离、清单解码）。隔离测试网关端到端验证：`@quality` 非流式/流式/Anthropic 协议全部 200，由 Kilo 免费池接住；LLM7 pro 模型 401 后只锁该模型，同家其他模型照常可用。
-
 
 ## [v0.1.40] - 2026-11-24
 
@@ -69,7 +96,6 @@
 
 - 本地全量门禁首轮大面积红为 Windows 临时端口池耗尽环境态；排干后隔离重跑暴露一个被淹没的真实失败（`TestDashboardPagesEmbedGuard` 按源码原文断言，已改为结构不变式），修正后 11 个重载包全绿。
 
-
 ## [v0.1.39] - 2026-11-23
 
 每周免费厂商扫描 #8：在册厂商新模型牌价登记——qwen4-max（Qwen4 正式版 2026-11-15 发布）。
@@ -83,7 +109,6 @@
 ### 工程说明
 
 - 本地全量门禁首跑 148 红=Windows 临时端口池耗尽环境态（140 处套接字签名；排干后隔离重跑全绿）；Linux CI 权威门禁复核。
-
 
 ## [v0.1.38] - 2026-11-09
 
@@ -99,7 +124,6 @@
 
 - 本地全量门禁首跑 121 红=Windows 临时端口池耗尽环境态（113 处套接字签名；排干后 11 包隔离全绿）；Linux CI 权威门禁复核。
 
-
 ## [v0.1.37] - 2026-11-02
 
 每周免费厂商扫描 #5：注册表真实性维护——Cerebras 免费层政策变更纠偏（2026 年 10 月起绑卡试用制）。
@@ -113,7 +137,6 @@
 ### 工程说明
 
 - 本地全量门禁首跑 136 红=Windows 临时端口池耗尽环境态（121 处套接字耗尽签名、15349 个 TIME_WAIT；排干后 11 包隔离全绿）；Linux CI 权威门禁复核。
-
 
 ## [v0.1.36] - 2026-10-26
 
@@ -130,7 +153,6 @@
 
 - 本地全量门禁首跑大面积红=Windows 临时端口池耗尽环境态（15252 个 TIME_WAIT；排干后 routing/server/agent/compression/sdk 五包隔离全绿，registry/provider/config 直绿）；Linux CI 权威门禁复核。
 
-
 ## [v0.1.35] - 2026-10-23
 
 免费安全网多模型冗余（用户报障"等很久最终失败"的最后一环）：单模型网的瞬时击穿修复。
@@ -144,7 +166,6 @@
 ### 工程说明
 
 - 本地并行假红均为 Windows 临时端口池耗尽环境态（49152+ dial 拒绝，单测隔离全过）；Linux CI 权威门禁绿。
-
 
 ## [v0.1.34] - 2026-10-23
 
@@ -162,7 +183,6 @@
 - 预算参数为 var（生产默认 20s/30s），测试可缩短；
 - 全量串行门禁 + vet 绿。
 
-
 ## [v0.1.33] - 2026-10-23
 
 免费安全网（用户报障修复："和 AI 管家聊天都聊不了了"）：裸 @quality/@premium 候选追加免密免费池兜底。
@@ -176,7 +196,6 @@
 ### 工程说明
 
 - 全量串行门禁 + vet 绿；@cheap/@premium 裸指令、探测双端点、thinking、usage 成本面在本轮全部复验通过。
-
 
 ## [v0.1.32] - 2026-10-22
 
@@ -192,7 +211,6 @@ dsh 借鉴收官轮：模型可用性探测（providers 页"哪个模型现在�
 
 - CDP 浏览器级全链路验证（展开→点击探测→徽标渲染→汇总条）；verdict 分类 9 例单测 + 端点 e2e（scoped 403/未知家 400/三态结论）；
 - 至此 dsh 借鉴清单全部处置完毕（四移植 + 探测 + 三裁定不移植）。
-
 
 ## [v0.1.31] - 2026-10-22
 
@@ -211,7 +229,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 - 评估后不移植（magpie 其余面）：订阅账号池/每日暖机（IDE 产品账号薅配额，与前轮 dsh 白嫖渠道同裁定）；60+ agent 配置改写（已有 ofd connect 四家+管家通用接线）；插件 JS 中间件（与单二进制 Go 身份冲突）；
 - 测试证据：premium 三态排序（付费优先/预算反转/无源保序）+ 指令解析、账本折算/聚合/重启恢复、usage API 成本字段——全 suite + vet 绿。
 
-
 ## [v0.1.30] - 2026-10-16
 
 全面对比审计轮（dsh-our-free-model 对比收口 + v0.1.29 四项移植的接缝审计）：三协议思考渲染、免密厂商可视化、全端点流心跳、diff 形状感知压缩。
@@ -228,7 +245,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 
 - 审计确认：压缩管线字段级变更保留 reasoning ✓；reasoning 已关闭后再到的思考增量丢弃（Anthropic 序约束）；
 - 测试证据：thinking 三渲染器双语料、diff 压缩保形/计数/不放大、既有流序断言更新（惰性块序）——全 suite + vet 绿。
-
 
 ## [v0.1.29] - 2026-10-13
 
@@ -247,7 +263,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 - 评估后不移植：dsh 的 Zen 匿名车道（`Bearer public`）需伪装 opencode 客户端 UA + 伪造工具四件套过反滥用门（诚实 UA 实测裸 400）——不绕别家产品的客户端身份门；13 家白嫖账号渠道/合购通道与 BYOK 定位冲突；应用内热升级已有 NSIS 覆盖；
 - 测试证据：reasoning 四拼写去重回写、FreeOnly 过滤（nil/true/false 三态）、JSON 折叠三例、两线路心跳集成（静默期保活帧+数据帧完整）、A2A 取消流回归——全 suite + vet 绿。
 
-
 ## [v0.1.28] - 2026-10-01
 
 提供商管理体验轮（用户需求）：模型逐个启停 + 轮询页编辑现场保留。
@@ -263,7 +278,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 
 - CDP 真实浏览器全链路验证（135 模型展开→取消勾选→保存反馈→API 确认）；全 suite + vet 绿。
 
-
 ## [v0.1.27] - 2026-09-30
 
 密钥页行内保存修复。
@@ -272,7 +286,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 ### 修复
 
 - **行内「添加/更新密钥」点击无反应**：v0.1.26 引入的页面脚本作用域错误（点击即抛异常）修复；CDP 真实浏览器端到端验证：粘贴 → 保存 → 状态翻转「已添加」。
-
 
 ## [v0.1.26] - 2026-10-01
 
@@ -288,7 +301,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 ### 工程说明
 
 - Rust 壳新增 `keys_meta` 代理命令（复用 check_updates 的 key 现取模式，绕 CORS）；契约测试覆盖 403/400/200+密文往返；全 suite + vet 绿。
-
 
 ## [v0.1.25] - 2026-09-30
 
@@ -312,7 +324,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 - 自定义 provider 机制（config `providers:` 段）不变——内置长尾之外仍可自行聚合任意厂商；
 - 注册表契约测试与状态计数同步更新（38 家）；全 suite + vet 绿。
 
-
 ## [v0.1.24] - 2026-09-30
 
 发布工程轮（审计 R4 完全收官）：产物无密钥签名 + 夜间质量门禁。
@@ -327,7 +338,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 
 - 签名在 goreleaser 发布管线内完成（发布前 fail-closed：签名失败则不出 Release）；
 - README 双语新增「校验发布产物」节；网络受限用户凭 checksums.txt 仍有完整性保障。
-
 
 ## [v0.1.23] - 2026-09-30
 
@@ -346,7 +356,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 
 - 桌面壳改动一处（init 一次性自启守卫），两个内联脚本块过 node --check；
 - 上一版（v0.1.22）起的二进制面无变化——本版主要是桌面壳体验与发布工程。
-
 
 ## [v0.1.22] - 2026-09-30
 
@@ -368,7 +377,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 
 - 全部加法式变更；回放记录与关联面均 nil 安全（未装配零行为）；
 - 测试证据：obs 字段名契约、chat/A2A 关联行 e2e、route_decisions 往返+上限+五端点接线、feed 过期/移植/未知签名者/防回滚全表——全 suite + vet 无回归。
-
 
 ## [v0.1.21] - 2026-09-30
 
@@ -396,7 +404,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 - 依赖纪律：TaskStore 持久化经 Persister 钩子 + cmd/ofd 适配器（store 叶子不 import agent）；
 - 测试证据：compression folding/gate/report 契约、agent 状态机/持久化重启存活、A2A 九测（含取消打断 e2e）、security 脱敏 + 三条利用回归——全 suite + vet 无回归。
 
-
 ## [v0.1.20] - 2026-09-30
 
 升级蓝图第二批施工交付（Phase 4 Cache 2.0，三个垂直切片）：缓存策略门、目录代际失效、缓存键证据头。
@@ -419,7 +426,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 - 全部加法式变更；策略门在 Lookup/WriteBack 入口短路，未装配（nil cache）路径零影响；
 - 跨协议缓存共享（Anthropic 首问 → OpenAI 同逻辑请求命中）经审计确认为 IR 层正确特性，保留并加测试锁死；
 - 测试证据：`internal/intelligence` 策略门全表用例 + `internal/server` hit/miss/cross-protocol 回归 + 目录代际变化→键变化用例，全 suite + vet 无回归。
-
 
 ## [v0.1.19] - 2026-09-25
 
@@ -448,7 +454,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 - 依赖纪律：quota 包保持叶子（store 实现 Persister 接口，quota 不 import store）；
 - 蓝图施工文档（2026-09-29 三文档）驱动；Phase 0 基线审计见 `docs-internal/audit/`（VERIFIED/INFERRED/UNKNOWN/RISK 四级分类）。
 
-
 ## [v0.1.18] - 2026-09-25
 
 回滚 v0.1.17 壳逻辑回归（看门狗/重建 additions 会卡死壳轮询），保留全部内核修复。**用户实测：点启动网关 → 管家页面正常渲染。**
@@ -460,7 +465,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 - **保留的内核侧修复**（全部经真机验证）：点击穿透样式自愈（纯 Win32 枚举，注入 1 秒剥掉）、WebView2 缓存仅在版本变化时清除（每次启动都删会在上一实例 WebView2 进程未退时损坏新会话的 ipc:// 协议——新装即死的真因）、子 webview 导航改 eval 自导航（宿主侧 Navigate 会毒化 IPC 分发）、显示子 webview 不再立即 MoveFocus；
 - 内嵌页加载心跳（cookie）保留作诊断数据。
 
-
 ## [v0.1.17] - 2026-09-25
 
 仪表页死界面修复：IPC 看门狗 + 移除显示即 MoveFocus。
@@ -470,7 +474,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 
 - **对话/提供商/密钥/用量/压缩/弹性页不显示（设置/关于正常）**：用户侧活体取证——网关在跑（托管）、壳每 3 秒都在探测（请求通路活着），但徽标冻结在"command not found"、内嵌页隐藏（**响应通路死亡**）。死亡发生在应用内启动网关成功之后（停→起转换）。两个针对性修复：显示子 webview 后**不再立即 MoveFocus**（长时间隐藏的 webview 被 WebView2 挂起时，立即 MoveFocus 是毒化整条 IPC 响应通路的头号嫌疑——焦点改由导航后的延时补焦承担）；停→起的强制重导航从 0.4s/1.6s 推迟到 1.2s/2.6s（避开 WebView2 恢复窗口）；
 - **IPC 看门狗（自愈保底）**：壳持续追踪状态轮询是否"结算"（成功或失败都算）；**12 秒内没有任何一轮结算（=响应通路被毒化的确切特征）就整页自愈重载**。无论通路被什么毒化，用户最多看到一次界面闪动，不再是死界面。
-
 
 ## [v0.1.16] - 2026-09-24
 
@@ -488,7 +491,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 
 同机全链路真机测试通过：点击启动网关 → 页面渲染 → 点击输入框 → **键入文字落入输入框**；穿透样式注入后 1 秒内自愈。
 
-
 ## [v0.1.15] - 2026-09-24
 
 升级不生效根因修复：WebView2 缓存旧壳页面；缩放卡死；停机态显示死页面。
@@ -503,7 +505,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 ### 工程
 
 - 状态轮询里 `gwRunning` 更新先于导航判定；托盘标签刷新随状态变化在主线程执行。
-
 
 ## [v0.1.14] - 2026-09-21
 
@@ -522,7 +523,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 ### 工程
 
 - 单实例唤起改用与托盘相同的 `reveal_main_window`（unminimize + 置顶一拍）。
-
 
 ## [v0.1.13] - 2026-09-21
 
@@ -547,7 +547,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 
 - providers 页修复一处残缺的 `</head></head>` 标记。
 
-
 ## [v0.1.12] - 2026-09-13
 
 修一处 v0.1.11 引入的可用性回归：网关没启动时，用户找不到「启动网关」。
@@ -568,7 +567,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 
 - 清理 CHANGELOG 中重复堆积的 `[Unreleased]` 段（其三行内容早已随 v0.1.8 发布，属于文档残留）。
 
-
 ## [v0.1.11] - 2026-09-12
 
 界面全面重构：浏览器式布局（左菜单 + 标签页）。
@@ -587,7 +585,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 
 - 侧边栏/标签条浮层与子 webview 的遮挡问题在重构中一并消除（壳内页签与 webview 互斥显示，状态轮询尊重该状态）。
 
-
 ## [v0.1.10] - 2026-09-11
 
 应用外壳成熟轮 + 管家智能化。
@@ -604,7 +601,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 
 - parseXmlToolCalls 函数体曾因编辑事故丢失（调用处在了、定义丢了）——每条消息报"not defined"，已修复并加三格式单测。
 
-
 ## [v0.1.9] - 2026-09-09
 
 更新提醒与国内双源轮：无遥测的"拉取式"更新检查。
@@ -620,7 +616,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 
 使用量观测全部走平台原生数据，零自建遥测：Release 下载计数（分版本资产）、仓库克隆/访客数（GitHub Traffic API）、feed 拉取侧服务端日志（活跃估计）。
 
-
 ## [v0.1.8] - 2026-09-09
 
 管家工程吸收轮：长任务、结构化提问、会话回滚。
@@ -635,7 +630,6 @@ magpie 借鉴融合轮（yetone/magpie 研究后按用户需求落地"付费选�
 ### 修复
 
 - collect_output 的任务 id 曾被当作守门条件（工具不传 id 时 `kill=true` 被空 id 早退吞掉、进程杀不死）——单槽下 id 仅为回执，不再守门；E2E 补"杀完真的死了"断言。
-
 
 ## [v0.1.7] - 2026-09-06
 
@@ -668,7 +662,6 @@ AI 管家轮：对话页从"会聊"到"会动手"——发现、读改写、核�
 - 内嵌页两处加载级缺陷：motion.js 重复 script 标签移除；首帧 ReferenceError 根治（脚本入 head + 渲染函数降级守卫）；
 - 仓库新增 `scripts/js-syntax-check.mjs`：dashboard 内联 JS 部署前语法门禁（本轮真拦截过一次字符串裸换行）。
 
-
 ## [v0.1.6] - 2026-09-05
 
 免费供给收官轮：24 家内置、全网免费模型目录、一键申请密钥、全站动效。
@@ -688,7 +681,6 @@ AI 管家轮：对话页从"会聊"到"会动手"——发现、读改写、核�
 
 - CLI 错误串双语（v0.1.5 未发部分一并入册）。
 
-
 ## [v0.1.5] - 2026-09-01
 
 西方次优先补齐轮：内置 20 家、目录首批证据数据、CLI 错误双语。
@@ -701,7 +693,6 @@ AI 管家轮：对话页从"会聊"到"会动手"——发现、读改写、核�
 - **目录 feed v2（首批证据驱动数据）**：deepseek-v4-pro / v4-flash 经真实流量验证（3 次调用全成功，`ofd catalog report` 证据）从 probation 升 **stable**；SambaNova 7 个模型携免费定价与能力分入目录（14 提供商 60 模型）；
 - **CLI 错误串双语**：小白高频错误（未知子命令/端口被占/配置加载失败/密钥为空/--env 与 --stdin 冲突/connect 用法与未知客户端）改为「中文（English）」形态；HTTP API 错误维持英文契约不变；
 - **目录回放优先级**：拉取失败回放 store 时不再用低于内置种子版本的陈年副本覆盖随二进制分发的最新数据（实测暴露：v2 种子被旧 v1 store 覆盖）。
-
 
 ## [v0.1.4] - 2026-09-01
 
@@ -733,7 +724,6 @@ CLI 编码代理接入轮：网关不只服务 HTTP 客户端，一条命令把�
 - README 双语新增「设计参考」节：向五个设计参考项目（Bifrost / RouteLLM / OmniRoute / FreeLLMAPI / FreeRide）致谢并声明独立实现非 fork；MIT 义务已在 NOTICE 履行；
 - 新增真机验收矩阵脚本（45 项覆盖四协议/八策略/鉴权/缓存/CLI），供发版前全量回归。
 
-
 ## [v0.1.3] - 2026-08-30
 
 ### 新增
@@ -753,7 +743,6 @@ CLI 编码代理接入轮：网关不只服务 HTTP 客户端，一条命令把�
 
 > EN: 16 built-in providers (DeepSeek / Qwen Bailian / Xiaomi MiMo / Volcengine Ark added); official signed catalog feed v1 on by default — `@quality` auto-ranking works out of the box; root landing page; desktop fresh-install gateway fix; public-source hygiene sweep.
 
-
 ## [v0.1.2] - 2026-08-30
 
 ### 新增
@@ -762,7 +751,6 @@ CLI 编码代理接入轮：网关不只服务 HTTP 客户端，一条命令把�
 - **cheap 真成本路由**：注册表 / 签名 feed 登记每模型定价（USD / 1M tokens；显式 0 = 免费声明，省略 = 未登记），cheap 策略升级为三档真成本排序——登记免费 → 未登记 → 已定价按预计成本升序（输入单价×压缩后 token + 输出单价×名义输出长度），档内保持免费额度余量降序；无定价数据时整体退回 v1 余量语义。存量 9 家同步标注（免费层内 0 价、anthropic 公开单价、未核实费率省略）；feed 新增 `price_in/price_out` 字段（指针语义同注册表，负值/半配对拒收）。
 
 > EN: Three CN providers preinstalled (Zhipu / SiliconFlow / ModelScope — direct-connect free tiers, 9 → 12 built-ins); cheap strategy upgraded to true-cost ordering over declared per-model prices (registry YAML + signed feed `price_in`/`price_out`).
-
 
 ## [v0.1.1] - 2026-08-29
 
@@ -782,7 +770,6 @@ CLI 编码代理接入轮：网关不只服务 HTTP 客户端，一条命令把�
 ### 改进
 
 - 上游 403 错误消息附带区域封锁提示与对策（`HTTPS_PROXY` 或换 provider）——Groq 类地区封锁不再是一句裸状态码。
-
 
 ## [v0.1.0] - 2026-08-29
 
