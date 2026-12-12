@@ -3,7 +3,8 @@
 // - /healthz 健康探测（纯 std TcpStream，零 HTTP 依赖）
 // - `ofd gateway-key` 读取网关 key
 // - 设置持久化（app_config_dir/settings.json）
-// - 系统托盘：关闭窗口收托盘，退出走托盘菜单
+// - 系统托盘：关闭/最小化都收托盘，左键直达（开/收窗口），菜单在右键；
+//   开机自启（HKCU Run 键，静默启动带 --tray 不抢焦点）
 // - i18n：detail/错误串输出中性码（managed/external/stopped/spawn_failed/early_exit/
 //   health_timeout/not_managed/gateway_key_*），前端按语言映射；托盘文案经 set_language 切换
 
@@ -15,8 +16,8 @@ use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, WebviewUrl, WindowEvent};
-use tauri::menu::{Menu, MenuItem};
-use tauri::tray::TrayIconBuilder;
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::{NewWindowResponse, WebviewBuilder};
 
 #[cfg(windows)]
@@ -46,6 +47,14 @@ fn settings_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
         .app_config_dir()
         .map_err(|e| format!("app config dir: {e}"))?;
     Ok(dir.join("settings.json"))
+}
+
+/// 读 settings.json 并解析。容忍 UTF-8 BOM（外部工具常带——PowerShell 5.1
+/// 的 `-Encoding UTF8` 就写 BOM，实测会让 serde 拒解析、设置整体回落默认）。
+fn settings_read(app: &AppHandle) -> Option<Value> {
+    let raw = std::fs::read_to_string(settings_path(app).ok()?).ok()?;
+    let raw = raw.trim_start_matches('\u{feff}');
+    serde_json::from_str(raw).ok()
 }
 
 /// 极简 HTTP GET（仅面向 127.0.0.1 明文端点）：返回响应体或 None。
@@ -148,7 +157,6 @@ fn resolve_bin(app: &AppHandle, bin: &str) -> String {
 
 #[tauri::command]
 fn gateway_status(
-    app: AppHandle,
     base: String,
     state: tauri::State<GatewayProc>,
 ) -> StatusResult {
@@ -356,12 +364,9 @@ fn fetch_gateway_key(app: AppHandle, bin: String) -> Result<String, String> {
 
 #[tauri::command]
 fn load_settings(app: AppHandle) -> Result<Value, String> {
-    let path = settings_path(&app)?;
-    if !path.exists() {
-        return Ok(Value::Null);
-    }
-    let raw = std::fs::read_to_string(&path).map_err(|e| format!("read {path:?}: {e}"))?;
-    serde_json::from_str(&raw).map_err(|e| format!("parse settings: {e}"))
+    // 文件缺失或解析失败都回 Null（前端用默认值 + 自愈重读 key）；
+    // 解析失败不再把错误抛给 UI 当故障吓人。
+    Ok(settings_read(&app).unwrap_or(Value::Null))
 }
 
 #[tauri::command]
@@ -372,6 +377,101 @@ fn save_settings(app: AppHandle, settings: Value) -> Result<(), String> {
     }
     let body = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
     std::fs::write(&path, body).map_err(|e| format!("write {path:?}: {e}"))
+}
+
+/// settings_bool 读布尔旗标。缺省即 default——「用户没表过态」与「明确选
+/// 了否」是两回事：自启默认开，但用户关掉后永不翻案（下次启动不再自启）。
+fn settings_bool(app: &AppHandle, key: &str, default: bool) -> bool {
+    settings_read(app)
+        .and_then(|v| v.get(key).and_then(|b| b.as_bool()))
+        .unwrap_or(default)
+}
+
+/// settings_put_bool 只改一个键、合并写回（save_settings 整体替换是壳
+/// 前端的入口；Rust 侧的旗标走合并，避免盖掉前端存的 bin/base/key）。
+/// 现文件解析失败时**报错不写**——不能让一次开关把用户设置整个冲掉。
+fn settings_put_bool(app: &AppHandle, key: &str, value: bool) -> Result<(), String> {
+    let path = settings_path(app)?;
+    let mut root: Value = match std::fs::read_to_string(&path) {
+        Ok(raw) => {
+            let raw = raw.trim_start_matches('\u{feff}');
+            match serde_json::from_str(raw) {
+                Ok(v) => v,
+                Err(e) => return Err(format!("settings unparsable; not overwriting: {e}")),
+            }
+        }
+        Err(_) => serde_json::json!({}), // 首次：空对象起步
+    };
+    if !root.is_object() {
+        return Err("settings is not an object; not overwriting".into());
+    }
+    root[key] = Value::Bool(value);
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| format!("mkdir {dir:?}: {e}"))?;
+    }
+    std::fs::write(&path, serde_json::to_string_pretty(&root).map_err(|e| e.to_string())?)
+        .map_err(|e| format!("write {path:?}: {e}"))
+}
+
+// --- 开机自启（macOS Login Items 理念）---
+//
+// 默认开、两处可关（托盘勾选项 + 设置页通用卡）；Run 键由应用在每次
+// 启动时自愈重写（改名/挪目录后自动指向新路径），不由安装器硬编码。
+// 自启拉起带 --tray：静默驻留托盘不出窗口，不抢登录后的焦点（登录项
+// 惯例）；手动启动（无 --tray）照常开窗。
+
+#[cfg(windows)]
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+#[cfg(windows)]
+const RUN_VALUE: &str = "OmniFusion Desktop";
+
+fn autostart_enabled(app: &AppHandle) -> bool {
+    settings_bool(app, "autostart", true)
+}
+
+/// autostart_ensure 让 Run 键与设置一致（幂等）：开→写入带 --tray 的
+/// 引用路径；关→删除残留（手动加过的旧条目也一并清）。
+fn autostart_ensure(app: &AppHandle) {
+    #[cfg(windows)]
+    {
+        use winreg::enums::{HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE};
+        let hkcu = winreg::RegKey::predef(HKEY_CURRENT_USER);
+        let Ok(key) = hkcu.open_subkey_with_flags(RUN_KEY, KEY_QUERY_VALUE | KEY_SET_VALUE) else {
+            return;
+        };
+        if autostart_enabled(app) {
+            let Ok(exe) = std::env::current_exe() else { return };
+            let val = format!("\"{}\" --tray", exe.display());
+            let _ = key.set_value(RUN_VALUE, &val);
+        } else {
+            let _ = key.delete_value(RUN_VALUE); // 本就不存在=已是期望态
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = app;
+}
+
+/// autostart_toggle 翻转并持久化，返回新状态。托盘勾选项与设置页共用
+/// 这一条路径（勾选态的唯一真相是 settings.json）。
+fn autostart_toggle(app: &AppHandle) -> Result<bool, String> {
+    let next = !autostart_enabled(app);
+    settings_put_bool(app, "autostart", next)?;
+    autostart_ensure(app);
+    rebuild_tray_menu(app, &initial_lang(app)).map_err(|e| e.to_string())?;
+    Ok(next)
+}
+
+#[tauri::command]
+fn autostart_get(app: AppHandle) -> bool {
+    autostart_enabled(&app)
+}
+
+#[tauri::command]
+fn autostart_set(app: AppHandle, enable: bool) -> Result<bool, String> {
+    settings_put_bool(&app, "autostart", enable)?;
+    autostart_ensure(&app);
+    rebuild_tray_menu(&app, &initial_lang(&app)).map_err(|e| e.to_string())?;
+    Ok(enable)
 }
 
 /// key_add 在一个可见控制台窗口里运行 `ofd key add <provider>`（密钥
@@ -649,10 +749,30 @@ pub fn run() {
             open_signup,
             check_updates,
             app_info,
+            autostart_get,
+            autostart_set,
             tray_gateway
         ])
         .setup(|app| {
             build_tray(app)?;
+            // 开机自启登记（默认开）：启动时自愈 Run 键——路径变化/用户
+            // 手动删过都会被重写回设置里的状态。幂等，失败不阻塞启动。
+            autostart_ensure(app.handle());
+            // 静默启动（Run 键带 --tray）：登录项惯例——开机自动拉起的
+            // 应用不出窗口抢焦点，驻留托盘；手动启动（无 --tray）照常开窗。
+            if std::env::args().any(|a| a == "--tray") {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.hide();
+                }
+            }
+            // 最小化→托盘：任务栏的最小化在 ≤500ms 内转隐藏（窗口收进
+            // 右下角托盘，与关闭同待遇）。纯 Win32（EnumWindows + SW_HIDE，
+            // 见 clickthrough::tuck_minimized）——后台线程直调 tauri 窗口
+            // API 实测不生效，主线程闭包里调 getter 实测自锁，两个坑都绕开。
+            std::thread::spawn(move || loop {
+                std::thread::sleep(Duration::from_millis(500));
+                clickthrough::tuck_minimized();
+            });
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -686,32 +806,61 @@ pub fn run() {
         .expect("error while running OmniFusion Desktop");
 }
 
-/// 托盘菜单文案表（zh/en）：显示主窗口 / 打开对话 / 网关启停（按状态）/
-/// 检查更新 / 退出。
-fn tray_labels(lang: &str, gateway_up: bool) -> [(&'static str, &'static str); 5] {
-    if lang.starts_with("zh") {
-        [
-            ("显示主窗口", "show"),
-            ("打开对话", "chat"),
-            (if gateway_up { "停止网关" } else { "启动网关" }, "gateway"),
-            ("检查更新", "update"),
-            ("退出", "quit"),
-        ]
+/// 托盘菜单（zh/en）：macOS 菜单栏应用的分组惯例——窗口动作 / 网关动作 /
+/// 偏好（自启勾选、更新、关于）/ 退出，组间分隔线。勾选态的唯一真相是
+/// settings.json（rebuild 每次现读，改了设置立刻反映）。
+fn rebuild_tray_menu(app: &AppHandle, lang: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let gateway_up = app
+        .try_state::<GatewayUp>()
+        .map(|s| s.0.load(std::sync::atomic::Ordering::Relaxed))
+        .unwrap_or(false);
+    let zh = lang.starts_with("zh");
+    let (l_show, l_chat, l_gw, l_auto, l_update, l_about, l_quit) = if zh {
+        (
+            "显示主窗口",
+            "打开对话",
+            if gateway_up { "停止网关" } else { "启动网关" },
+            "开机自启",
+            "检查更新",
+            "关于 OmniFusion",
+            "退出",
+        )
     } else {
-        [
-            ("Show Main Window", "show"),
-            ("Open Chat", "chat"),
-            (if gateway_up { "Stop Gateway" } else { "Start Gateway" }, "gateway"),
-            ("Check for Updates", "update"),
-            ("Quit", "quit"),
-        ]
-    }
+        (
+            "Show Main Window",
+            "Open Chat",
+            if gateway_up { "Stop Gateway" } else { "Start Gateway" },
+            "Launch at Login",
+            "Check for Updates",
+            "About OmniFusion",
+            "Quit",
+        )
+    };
+    let show = MenuItem::with_id(app, "show", l_show, true, None::<&str>)?;
+    let chat = MenuItem::with_id(app, "chat", l_chat, true, None::<&str>)?;
+    let gw = MenuItem::with_id(app, "gateway", l_gw, true, None::<&str>)?;
+    let auto = CheckMenuItem::with_id(app, "autostart", l_auto, true, autostart_enabled(app), None::<&str>)?;
+    let update = MenuItem::with_id(app, "update", l_update, true, None::<&str>)?;
+    let about = MenuItem::with_id(app, "about", l_about, true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", l_quit, true, None::<&str>)?;
+    let sep1 = PredefinedMenuItem::separator(app)?;
+    let sep2 = PredefinedMenuItem::separator(app)?;
+    let sep3 = PredefinedMenuItem::separator(app)?;
+    let items: [&dyn tauri::menu::IsMenuItem<tauri::Wry>; 10] =
+        [&show, &chat, &sep1, &gw, &sep2, &auto, &update, &about, &sep3, &quit];
+    let menu = Menu::with_items(app, &items)?;
+    app.tray_by_id("omnifusion-tray")
+        .ok_or("tray not found")?
+        .set_menu(Some(menu))?;
+    Ok(())
 }
 
-/// 唤起主窗口：unminimize + show + set_focus。仅在窗口最小化时被 hide 收
-/// 走的话，show() 会以最小化状态回不来（用户报「点了没反应」）；前台被
-/// 其它进程占着时 SetForegroundWindow 会被锁，用置顶一拍把窗口带到最前。
+/// 唤起主窗口：先纯 Win32 SW_RESTORE（处理「最小化」与「最小化+已隐藏」
+/// 组合态——tauri 的 unminimize 对组合态实测唤不回），再走 tauri 链补
+/// show/focus。前台被其它进程占着时 SetForegroundWindow 会被锁，用置顶
+/// 一拍把窗口带到最前。
 fn reveal_main_window(app: &AppHandle) {
+    clickthrough::restore_main();
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
@@ -721,32 +870,9 @@ fn reveal_main_window(app: &AppHandle) {
     }
 }
 
-/// 按 lang 与网关状态重建托盘菜单（托盘 id 不变，事件处理器常驻）。
-fn rebuild_tray_menu(app: &AppHandle, lang: &str) -> Result<(), Box<dyn std::error::Error>> {
-    let gateway_up = app
-        .try_state::<GatewayUp>()
-        .map(|s| s.0.load(std::sync::atomic::Ordering::Relaxed))
-        .unwrap_or(false);
-    let labels = tray_labels(lang, gateway_up);
-    let items = labels
-        .iter()
-        .map(|(label, id)| MenuItem::with_id(app, *id, *label, true, None::<&str>))
-        .collect::<Result<Vec<_>, _>>()?;
-    let refs: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> =
-        items.iter().map(|i| i as &dyn tauri::menu::IsMenuItem<tauri::Wry>).collect();
-    let menu = Menu::with_items(app, &refs)?;
-    app.tray_by_id("omnifusion-tray")
-        .ok_or("tray not found")?
-        .set_menu(Some(menu))?;
-    Ok(())
-}
-
 /// 启动时从 settings.json 读 lang；缺失/auto 先按 en，前端加载后立刻校正。
 fn initial_lang(app: &AppHandle) -> String {
-    let lang = settings_path(app)
-        .ok()
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+    let lang = settings_read(app)
         .and_then(|v| v.get("lang").and_then(|l| l.as_str()).map(str::to_string));
     match lang.as_deref() {
         Some(l) if l.starts_with("zh") || l.starts_with("en") => l.to_string(),
@@ -787,7 +913,29 @@ fn build_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     TrayIconBuilder::with_id("omnifusion-tray")
         .icon(icon)
         .tooltip("OmniFusion Desktop")
-        .show_menu_on_left_click(true)
+        // macOS 菜单栏范式：左键直达（开/收主窗口），完整菜单给右键——
+        // 用户「点托盘没反应」的根因就是左键被菜单占住。
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                let app = tray.app_handle();
+                if let Some(w) = app.get_webview_window("main") {
+                    let visible = w.is_visible().unwrap_or(false);
+                    let minimized = w.is_minimized().unwrap_or(false);
+                    let focused = w.is_focused().unwrap_or(false);
+                    if visible && !minimized && focused {
+                        let _ = w.hide(); // 对开即合：再点一下=收起
+                    } else {
+                        reveal_main_window(app); // 隐藏/最小化/失焦→带到最前
+                    }
+                }
+            }
+        })
         .on_menu_event(|app, event| {
             use tauri::Emitter;
             match event.id.as_ref() {
@@ -795,6 +943,13 @@ fn build_tray(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
                 "chat" => {
                     reveal_main_window(app);
                     let _ = app.emit("ofd://tray", "open-chat");
+                }
+                "autostart" => {
+                    let _ = autostart_toggle(app);
+                }
+                "about" => {
+                    reveal_main_window(app);
+                    let _ = app.emit("ofd://tray", "open-about");
                 }
                 "gateway" => {
                     reveal_main_window(app);

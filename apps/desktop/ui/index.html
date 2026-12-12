@@ -7,6 +7,9 @@
 <style>
   /* ── Design tokens (GitHub Dark anchored, 2026 dev-tool conventions) ── */
   :root {
+    /* 深色锚定：让原生控件（滚动条/下拉/日期框）跟主题一致，不再是
+       深底上突兀的浅灰滚动条。 */
+    color-scheme: dark;
     --bg: #0d1117;            /* app canvas / active tab */
     --surface: #161b22;       /* sidebar, tab strip, status bar */
     --surface-raised: #1c2128;/* cards, popovers, modals */
@@ -210,6 +213,8 @@
   .row2 { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: end; }
   .row2 + .row2 { margin-top: 12px; }
   .row2 label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
+  /* 勾选行（通用设置）：整行可点，勾选框保持原生 accent 色。 */
+  .check-row { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--fg); cursor: pointer; padding: 2px 0; }
   .about-wrap { max-width: 430px; text-align: center; margin: 40px auto 0; }
   .about-logo { font-size: 42px; margin: 4px 0 8px; }
   .about-wrap h2 { margin: 0 0 6px; font-size: 19px; }
@@ -312,6 +317,7 @@
           <button type="button" class="mtab" id="mtab-gateway" role="tab" aria-selected="true" focusgroupstart data-tab="gateway"></button>
           <button type="button" class="mtab" id="mtab-keys" role="tab" aria-selected="false" data-tab="keys"></button>
           <button type="button" class="mtab" id="mtab-clients" role="tab" aria-selected="false" data-tab="clients"></button>
+          <button type="button" class="mtab" id="mtab-general" role="tab" aria-selected="false" data-tab="general"></button>
         </div>
         <div class="mpanel is-active" id="tab-gateway" role="tabpanel" aria-labelledby="mtab-gateway">
           <div class="card">
@@ -363,6 +369,16 @@
               <button type="button" id="btnConnect"></button>
             </div>
             <div class="msg" id="connectHint"></div>
+          </div>
+        </div>
+        <div class="mpanel" id="tab-general" role="tabpanel" aria-labelledby="mtab-general" hidden>
+          <div class="card">
+            <h3><span id="cardGeneral"></span><span class="hint" id="cardGeneralHint"></span></h3>
+            <label class="check-row">
+              <input type="checkbox" id="chkAutostart" style="width:auto" />
+              <span id="lblAutostart"></span>
+            </label>
+            <p class="msg" id="autostartHint"></p>
           </div>
         </div>
       </div>
@@ -442,7 +458,10 @@ const I18N = {
     miSettings: "设置", miUpdate: "检查更新", miAbout: "关于",
     newTab: "打开新标签页",
     emptyTitle: "没有打开的页面", emptyDesc: "从左侧菜单打开一个页面，它会在这里以标签页显示",
-    tabGateway: "网关", tabKeys: "密钥", tabClients: "客户端",
+    tabGateway: "网关", tabKeys: "密钥", tabClients: "客户端", tabGeneral: "通用",
+    cardGeneral: "通用", cardGeneralHint: "借自 macOS 的使用习惯",
+    lblAutostart: "开机自启（登录后静默驻留托盘，不出窗口）",
+    autostartHint: "登录 Windows 后自动在后台启动网关，不抢焦点；左键点托盘图标随时唤起。此处与托盘菜单的「开机自启」勾选项同步。",
     verDesktop: "桌面端", verGateway: "网关", verUnknown: "未运行",
     aboutCopy: "复制版本信息", aboutCopied: "已复制到剪贴板",
     sideNavLabel: "页面", openPages: "已打开的页面", closeTab: "关闭标签页：{t}", langLabel: "语言",
@@ -488,7 +507,10 @@ const I18N = {
     miSettings: "Settings", miUpdate: "Check for Updates", miAbout: "About",
     newTab: "Open a new tab",
     emptyTitle: "No pages open", emptyDesc: "Pick a page from the left menu — it opens here as a tab",
-    tabGateway: "Gateway", tabKeys: "API Keys", tabClients: "CLI Clients",
+    tabGateway: "Gateway", tabKeys: "API Keys", tabClients: "CLI Clients", tabGeneral: "General",
+    cardGeneral: "General", cardGeneralHint: "Habits borrowed from macOS",
+    lblAutostart: "Launch at login (silent, stays in the tray)",
+    autostartHint: "Starts hidden at login without stealing focus; left-click the tray icon to bring it back. Kept in sync with the tray menu's Launch-at-Login checkbox.",
     verDesktop: "Desktop", verGateway: "Gateway", verUnknown: "not running",
     aboutCopy: "Copy version info", aboutCopied: "Copied to clipboard",
     sideNavLabel: "Pages", openPages: "Open pages", closeTab: "Close tab: {t}", langLabel: "Language",
@@ -540,6 +562,9 @@ function currentInputs() {
     base: $("inBase").value.trim() || "http://127.0.0.1:20130",
     key: $("inKey").value.trim(),
     lang: $("selLang").value,
+    // autostart 随整体保存一起落盘（Rust 侧 autostart_set 是权威写入口，
+    // 这里带上是为了 save_settings 整体替换时把这个键冲掉）。
+    autostart: $("chkAutostart").checked,
   };
 }
 function applySettings(s) {
@@ -747,6 +772,9 @@ async function applyDashVisible(v) {
 }
 
 async function layoutDash() {
+  // 静默启动（--tray）期间窗口是隐藏的：隐藏态创建/改位子 webview 是
+  // 死锁红线区，且暗屏渲染无意义——唤起时 visibilitychange 会补建。
+  if (document.hidden) return;
   const r = $("frameWrap").getBoundingClientRect();
   // 子 webview 是原生层（浮在壳 HTML 之上），所以高度按状态栏顶边夹紧：
   // 任何取整/DPI 偏差都不会让它压住底部的「启动网关/停止」按钮。
@@ -934,6 +962,11 @@ function applyLang() {
   document.querySelector('[data-tab="gateway"]').textContent = t.tabGateway;
   document.querySelector('[data-tab="keys"]').textContent = t.tabKeys;
   document.querySelector('[data-tab="clients"]').textContent = t.tabClients;
+  document.querySelector('[data-tab="general"]').textContent = t.tabGeneral;
+  $("cardGeneral").textContent = t.cardGeneral;
+  $("cardGeneralHint").textContent = t.cardGeneralHint;
+  $("lblAutostart").textContent = t.lblAutostart;
+  $("autostartHint").textContent = t.autostartHint;
   renderTabs(); renderSidebar();
 }
 
@@ -1118,6 +1151,19 @@ $("btnConnect").onclick = async () => {
   try { await invoke("client_connect", { bin, config, cli: $("selClient").value }); setMsg(t.msgConnectOk, "ok"); }
   catch (e) { setMsg(t.msgConnectFail + locErr(e), "err"); }
 };
+// 开机自启（通用设置）：Rust 侧写 Run 键并持久化旗标、同步托盘勾选；
+// 失败时把勾选框弹回原态。
+$("chkAutostart").onchange = async () => {
+  const enable = $("chkAutostart").checked;
+  try {
+    const now = await invoke("autostart_set", { enable });
+    $("chkAutostart").checked = now;
+    setMsg(t.msgSaved, "ok");
+  } catch (e) {
+    $("chkAutostart").checked = !enable;
+    setMsg(t.msgSaveFail + locErr(e), "err");
+  }
+};
 async function startGw() {
   const { bin, config, base } = currentInputs();
   $("btnStart").disabled = true;
@@ -1152,6 +1198,7 @@ try {
   window.__TAURI__.event.listen("ofd://tray", (e) => {
     const action = e.payload;
     if (action === "open-chat") { openTab("chat"); return; }
+    if (action === "open-about") { openTab("about"); return; }
     if (action === "gateway-toggle") { if (gwRunning) $("btnStop").click(); else if (!$("btnStart").disabled) startGw(); return; }
     if (action === "check-update") checkUpdateFromTray();
   });
@@ -1187,6 +1234,13 @@ document.addEventListener("keydown", (e) => {
   if (ctrl && e.key.toLowerCase() === "b") { e.preventDefault(); setCollapsed(!$("sidebar").classList.contains("collapsed")); }
   if (ctrl && e.key.toLowerCase() === "w" && activePage) { e.preventDefault(); closeTab(activePage); }
   if (ctrl && e.key === ",") { e.preventDefault(); openTab("settings"); }
+  // Ctrl+1..8 切到第 N 个标签，Ctrl+9 到最后一个（浏览器约定）。
+  if (ctrl && !e.shiftKey && !e.altKey && e.key >= "1" && e.key <= "9" && openTabs.length) {
+    e.preventDefault();
+    const i = e.key === "9" ? openTabs.length - 1 : Number(e.key) - 1;
+    const id = openTabs[Math.min(i, openTabs.length - 1)];
+    if (id) activateTab(id);
+  }
 });
 
 // 等待 Tauri IPC 就绪：冷启动时最早的 invoke 可能赶在就绪前（command
@@ -1201,6 +1255,9 @@ async function waitIpcReady() {
 (async function init() {
   await waitIpcReady();
   try { applySettings(await invoke("load_settings")); } catch { /* 首次运行为空 */ }
+  // 自启勾选框以 Rust 侧权威值初始化（settings 缺键=默认开）；随后
+  // applyLang 会把文案填上。
+  try { $("chkAutostart").checked = await invoke("autostart_get"); } catch { $("chkAutostart").checked = settings.autostart !== false; }
   try { setCollapsed(localStorage.getItem("ofd-desktop-sidebar") === "1"); } catch {}
   restoreTabs();
   applyLang();
@@ -1220,6 +1277,9 @@ async function waitIpcReady() {
   layoutDash();
   new ResizeObserver(() => scheduleLayout()).observe($("frameWrap"));
   window.addEventListener("resize", () => scheduleLayout());
+  // 从托盘/静默态唤起：document 转 visible 时补建/重对齐子 webview
+  //（隐藏期间 layoutDash 被跳过，这里是对它的唯一补偿路径）。
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) scheduleLayout(); });
   try { await invoke("set_language", { lang: effLang() }); } catch {}
   await refresh();
   // 网关随应用自启（默认开）：启动软件就是为了用它——首个状态刷新

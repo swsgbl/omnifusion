@@ -2,6 +2,40 @@
 
 本文件记录用户可感知的变更；格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号语义化（SemVer）。
 
+## [v0.1.43] - 2026-12-12
+
+桌面壳交互按 macOS 范式重做：托盘左键直达（点图标即开/收窗口）、最小化也收进托盘、开机自启（登录后静默驻留）；托盘菜单分组并新增「关于」与「开机自启」勾选；设置页新增「通用」分区。修复用户报告的三连问题：装完不自启、最小化不进托盘、点托盘唤不出窗口。
+> EN: Desktop shell reworked around macOS interaction paradigms: tray left-click opens/hides the window directly, minimizing also tucks it into the tray, launch-at-login (silent, tray-only) is on by default; the tray menu is grouped with About and Launch-at-Login checkboxes, and Settings gains a General section. Fixes the reported trio: no autostart after install, minimize not going to the tray, and clicking the tray not restoring the window.
+
+### 窗口生命周期（macOS 菜单栏应用范式）
+
+- **托盘左键直达**：左键点图标即唤起主窗口（隐藏/最小化/失焦态都带到最前并聚焦），再点一下收起；完整菜单移到右键。此前左键弹菜单、窗口唤不回——「点托盘没反应」的根因。
+- **最小化 = 收进托盘**：任务栏的最小化在 ≤500ms 内转为隐藏（与关闭同待遇），窗口不再滞留任务栏；托盘左键唤回。
+- **关闭 = 收进托盘**（既有行为保持），退出走托盘菜单。
+- **二次启动唤起**（既有单实例行为保持）：手动再开一个实例会把已隐藏的主窗口带到最前。
+
+### 开机自启（Login Items 理念）
+
+- 默认开启：登录 Windows 后自动在后台启动（含网关），**静默驻留托盘不出窗口、不抢焦点**（Run 键带 `--tray`）；手动启动照常开窗。
+- 两处开关同步：托盘菜单「开机自启」勾选项 + 设置 → 通用。Run 键由应用在每次启动时自愈重写（改名/挪目录后自动指向新路径），用户手动删除也会被恢复，除非先在开关里关掉。
+- 注册表写入走 HKCU（`…\CurrentVersion\Run\OmniFusion Desktop`），无需管理员权限。
+
+### 托盘菜单与设置
+
+- 托盘菜单按 macOS 惯例分组（分隔线）：显示主窗口 / 打开对话 ｜ 启动·停止网关 ｜ 开机自启（勾选）/ 检查更新 / 关于 OmniFusion ｜ 退出。
+- 设置页新增「通用」分区：开机自启勾选 + 说明；与托盘勾选实时同步（唯一真相是 settings.json）。
+
+### 其他（同一次 HIG 审计）
+
+- `color-scheme: dark`：原生控件与滚动条跟随深色主题（此前深底上悬着浅灰滚动条）。
+- `Ctrl+1…9` 切换标签（浏览器约定；9=最后一个）。
+- 网关与路由本版零改动。
+
+### 审计后明确不做（记录原因）
+
+- 浅色主题：设计锚定 GitHub Dark（v0.1.40 审计通过的对比度体系），浅色是后续独立视觉工程，不在交互修复里夹带。
+- Mica/云母材质：主内容区是原生子 webview 叠加，材质与多层合成有回归风险，评估后再议。
+
 ## [v0.1.42] - 2026-12-07
 
 每周免费厂商扫描 #9：新增 Gonka Broker 与 Requesty 两家免费层厂商（38 → 40）；Kilo 免费池、LLM7 turbo 档、NVIDIA 与 OpenRouter 条目按 2026-12-07 实测轮换；签名目录 v8。
