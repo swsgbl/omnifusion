@@ -1,552 +1,664 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>OmniFusion Desktop</title>
 <style>
-  /* ── Design tokens (GitHub Dark anchored, 2026 dev-tool conventions) ── */
+  /* ── Design tokens（与仪表盘同一调色板：GitHub Dark）── */
   :root {
-    /* 深色锚定：让原生控件（滚动条/下拉/日期框）跟主题一致，不再是
-       深底上突兀的浅灰滚动条。 */
+    /* 深色锚定：让原生控件（滚动条/下拉/对话框）跟主题一致。 */
     color-scheme: dark;
-    --bg: #0d1117;            /* app canvas / active tab */
-    --surface: #161b22;       /* sidebar, tab strip, status bar */
-    --surface-raised: #1c2128;/* cards, popovers, modals */
-    --surface-hover: #21262d; /* row hover */
-    --surface-active: #262c36;
+    --bg: #0d1117;             /* 内容区 / 子 webview 底 */
+    --surface: #161b22;        /* 侧栏、设置分类栏、分组卡 */
+    --surface-raised: #1c2128; /* 弹层、菜单、对话框 */
+    --surface-hover: #21262d;
+    --surface-active: #29303a;
     --border: #30363d;
     --border-muted: #21262d;
     --fg: #e6edf3;
-    --muted: #8b949e;
-    /* faint 承担小号说明文字：对三种底色（bg / surface / raised）都须 ≥ 4.5:1
-       （#6e7681 只有 3.6–4.0:1，不达 WCAG AA）。 */
+    --text: #c9d1d9;           /* 侧栏项静息色：对 #161b22 约 11:1 */
+    --muted: #8b949e;          /* 说明文字：三种底色上都 ≥ 5:1 */
     --faint: #828a96;
-    --accent: #2f81f7;
-    --accent-hover: #4b93f8;
-    --accent-subtle: rgba(47, 129, 247, .15);
+    --accent: #2563eb;         /* 实心选中态：白字约 5.2:1 */
+    --accent-hover: #1d4ed8;
+    --accent-text: #58a6ff;    /* 链接/次级强调：对 #0d1117 约 7.5:1 */
+    --accent-subtle: rgba(88,166,255,.14);
     --success: #3fb950;
     --warning: #d29922;
     --danger: #f85149;
-    --info: #58a6ff;
-    --r-sm: 4px; --r-md: 6px; --r-lg: 8px; --r-xl: 12px;
-    --sidebar-w: 240px; --sidebar-w-collapsed: 56px;
-    --tabstrip-h: 40px; --statusbar-h: 32px;
-    --font-ui: "Segoe UI", system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+    --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px;
+    --sidebar-w: 216px; --sidebar-w-collapsed: 60px; --toolbar-h: 52px;
+    --font-ui: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
     --font-mono: ui-monospace, Consolas, "Cascadia Mono", monospace;
   }
+  /* 线性图标：统一 1.75 描边、圆头，颜色跟随文字（currentColor）。 */
+  .ico { width: 18px; height: 18px; flex: 0 0 auto; fill: none; stroke: currentColor;
+         stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { height: 100%; overflow: hidden; }
-  body { background: var(--bg); color: var(--fg); font: 13px/1.4 var(--font-ui);
-         -webkit-font-smoothing: antialiased; }
+  body { background: var(--bg); color: var(--fg); font: 13px/1.5 var(--font-ui);
+         -webkit-font-smoothing: antialiased; user-select: none; }
+  /* 焦点环：全站统一用 outline（高对比度/强制色模式下 box-shadow 会被抹掉）。 */
+  :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px;
+                              border: 2px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-track { background: transparent; }
 
-  /* ── App shell: sidebar | main ── */
   .app { display: flex; height: 100vh; }
 
-  /* ── Sidebar ── */
+  /* ── 侧栏（macOS 侧栏范式：图标 + 文字，实心圆角选中态）── */
   .sidebar { width: var(--sidebar-w); flex: 0 0 var(--sidebar-w); background: var(--surface);
-             border-right: 1px solid var(--border); display: flex; flex-direction: column; }
-  /* 侧栏收起/展开的宽度过渡是空间位移：只在用户没有要求减少动效时才有。 */
+             border-right: 1px solid var(--border-muted); display: flex; flex-direction: column; }
+  /* 收起/展开是空间位移：只在用户没有要求减少动效时才有。 */
   @media (prefers-reduced-motion: no-preference) {
-    .sidebar { transition: width .15s cubic-bezier(.2,0,0,1), flex-basis .15s cubic-bezier(.2,0,0,1); }
+    .sidebar { transition: width .18s cubic-bezier(.2,0,0,1), flex-basis .18s cubic-bezier(.2,0,0,1); }
   }
   .sidebar.collapsed { width: var(--sidebar-w-collapsed); flex-basis: var(--sidebar-w-collapsed); }
-  .side-head { height: 48px; display: flex; align-items: center; gap: 9px; padding: 0 10px;
-               border-bottom: 1px solid var(--border-muted); }
-  .side-logo { width: 26px; height: 26px; flex: 0 0 26px; border-radius: var(--r-md);
-               display: grid; place-items: center; font-size: 14px;
-               background: linear-gradient(135deg, #1f6feb, #3fb950); }
-  .side-brand { font-size: 14px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap;
-                overflow: hidden; flex: 1; }
-  .side-collapse { width: 24px; height: 24px; flex: 0 0 24px; display: grid; place-items: center;
-                   border: none; background: transparent; color: var(--faint); cursor: pointer;
-                   border-radius: var(--r-sm); font-size: 13px; }
-  .side-collapse:hover { background: var(--surface-hover); color: var(--fg); }
-  .side-nav { flex: 1; padding: 8px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
-  .nav-section { font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase;
-                 color: var(--faint); padding: 14px 10px 6px; white-space: nowrap; }
-  .sidebar.collapsed .nav-section { padding: 14px 0 6px; text-align: center; font-size: 0; }
-  /* 收起态的"···"是纯装饰（分区名仍在 DOM 里，只是字号为 0）：content 的
-     替代文本参数置空，读屏不再把它念成省略号。前一行是不支持该语法的
-     引擎的兜底。 */
-  .sidebar.collapsed .nav-section::after { content: "···"; content: "···" / ""; font-size: 11px; letter-spacing: 0; }
-  .nav-item { position: relative; height: 32px; display: flex; align-items: center; gap: 10px; padding: 0 10px;
-              border: none; background: transparent; color: var(--muted); cursor: pointer;
-              border-radius: var(--r-md); font: 500 13px var(--font-ui); text-align: left; width: 100%; }
+  .side-brand { height: var(--toolbar-h); display: flex; align-items: center; gap: 10px; padding: 0 12px; flex: 0 0 auto; }
+  .mark { width: 26px; height: 26px; flex: 0 0 26px; border-radius: 7px; }
+  .brand-name { font-size: 14px; font-weight: 650; letter-spacing: -.01em; white-space: nowrap;
+                flex: 1; min-width: 0; overflow: hidden; user-select: text; }
+  .sidebar.collapsed .side-brand { justify-content: center; padding: 0; }
+  .sidebar.collapsed .brand-name, .sidebar.collapsed .side-collapse { display: none; }
+  .ibtn { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0;
+          border: none; background: transparent; color: var(--muted); cursor: pointer;
+          border-radius: var(--r-sm); }
+  .ibtn:hover { background: var(--surface-hover); color: var(--fg); }
+  .ibtn .ico { width: 16px; height: 16px; }
+  .side-nav { flex: 1; min-height: 0; padding: 4px 10px 10px; display: flex; flex-direction: column;
+              gap: 2px; overflow-y: auto; overflow-x: hidden; }
+  .nav-section { font-size: 11.5px; font-weight: 500; color: var(--muted); padding: 14px 10px 6px;
+                 white-space: nowrap; }
+  /* 收起态的分区名缩成一行「···」：字号归零后用 ::after 画出来。
+     替代文本参数置空，读屏不会再把它念成省略号（前一行是不支持该语法的引擎的兜底）。 */
+  .sidebar.collapsed .nav-section { font-size: 0; padding: 12px 0 6px; text-align: center; }
+  .sidebar.collapsed .nav-section::after { content: "···"; content: "···" / ""; font-size: 11px; }
+  .nav-item { position: relative; display: flex; align-items: center; gap: 10px; height: 34px;
+              padding: 0 10px; width: 100%; border: none; background: transparent;
+              color: var(--text); cursor: pointer; border-radius: var(--r-md);
+              font: 500 13px var(--font-ui); text-align: left; }
   .nav-item:hover { background: var(--surface-hover); color: var(--fg); }
-  .nav-item.is-active { background: var(--accent-subtle); color: var(--fg); }
-  /* 当前页不能只靠颜色标识：左侧一道强调色竖条。用 border 画——高对比度
-     模式会抹掉 background，border 仍在。 */
-  .nav-item.is-active::before { content: ""; position: absolute; inset-inline-start: 0; inset-block: 6px;
-                                inline-size: 0; border-inline-start: 3px solid var(--accent); border-radius: 2px; }
-  .nav-item.is-active .nav-ico { color: var(--accent); }
-  .nav-ico { width: 16px; flex: 0 0 16px; text-align: center; font-size: 14px; }
+  .nav-item.is-active, .nav-item.is-active:hover { background: var(--accent); color: #fff; font-weight: 600; }
+  .nav-item.is-active:focus-visible { outline-color: #fff; }
   .nav-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sidebar.collapsed .nav-label, .sidebar.collapsed .side-brand { display: none; }
+  .sidebar.collapsed .nav-label { display: none; }
   .sidebar.collapsed .nav-item { justify-content: center; padding: 0; }
-  .side-foot { border-top: 1px solid var(--border-muted); padding: 8px; display: flex;
-               flex-direction: column; gap: 2px; }
-  .nav-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); margin-left: auto;
-             flex: 0 0 6px; }
-  .nav-dot.on { background: var(--success); }
-  .sidebar.collapsed .nav-dot { display: none; }
+  .side-foot { border-top: 1px solid var(--border-muted); padding: 10px; flex: 0 0 auto; }
+  .gw-chip { display: flex; align-items: center; gap: 9px; width: 100%; height: 34px; padding: 0 10px;
+             border: none; background: transparent; color: var(--muted); cursor: pointer;
+             border-radius: var(--r-md); font: 500 12px var(--font-ui); text-align: left; }
+  .gw-chip:hover { background: var(--surface-hover); color: var(--fg); }
+  .sidebar.collapsed .gw-chip { justify-content: center; padding: 0; }
+  .sidebar.collapsed .gw-chip span { display: none; }
+  .dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--faint); }
+  .dot.on { background: var(--success); }
 
-  /* ── Main column ── */
+  /* ── 主列：工具栏 + 内容 ── */
   .main { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
+  .toolbar { height: var(--toolbar-h); flex: 0 0 var(--toolbar-h); display: flex; align-items: center;
+             gap: 12px; padding: 0 16px; border-bottom: 1px solid var(--border-muted); }
+  .tb-title { font-size: 15px; font-weight: 650; letter-spacing: -.01em; white-space: nowrap; }
+  /* 瞬时消息落在工具栏正中（内容区是原生子 webview，放在那里会被盖住）。
+     它是 live region：保存成功/失败会被读屏播报。 */
+  .tb-msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+            text-align: center; color: var(--muted); font-size: 12.5px; }
+  .tb-msg[hidden] { display: none; }
+  .tb-msg.ok { color: var(--success); }
+  .tb-msg.err { color: var(--danger); }
+  /* 始终靠右：否则没有瞬时消息时胶囊紧贴标题、一出现消息又跳到最右。 */
+  .tb-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; margin-left: auto; }
+  .upd { display: none; align-items: center; gap: 6px; height: 28px; padding: 0 11px;
+         border: 1px solid var(--accent); border-radius: 999px; background: var(--accent-subtle);
+         color: var(--accent-text); font: 600 12px var(--font-ui); cursor: pointer; white-space: nowrap; }
+  .upd:hover { background: rgba(88,166,255,.24); }
+  .upd.has { display: inline-flex; }
+  .upd .ico { width: 14px; height: 14px; }
+  .gw-wrap { position: relative; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 13px;
+          border: 1px solid var(--border); border-radius: 999px; background: var(--surface);
+          color: var(--fg); font: 500 12.5px var(--font-ui); cursor: pointer; white-space: nowrap; }
+  .pill:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--muted); }
+  .pill:disabled { opacity: .55; cursor: default; }
+  .pill.is-start, .pill.is-start:hover:not(:disabled) { background: var(--accent); border-color: var(--accent);
+          color: #fff; font-weight: 600; }
+  .pill.is-start:hover:not(:disabled) { background: var(--accent-hover); }
+  .pill .dot[hidden] { display: none; }
+  .menu { position: absolute; top: calc(100% + 6px); right: 0; min-width: 208px; padding: 6px;
+          background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--r-lg);
+          box-shadow: 0 12px 32px rgba(0,0,0,.45); z-index: 30; }
+  .menu[hidden] { display: none; }
+  .menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px;
+                 border: none; background: transparent; color: var(--fg); border-radius: var(--r-sm);
+                 font: 500 13px var(--font-ui); text-align: left; cursor: pointer; }
+  .menu button:hover:not(:disabled) { background: var(--surface-hover); }
+  .menu button:disabled { color: var(--faint); cursor: not-allowed; }
+  .menu .ico { width: 15px; height: 15px; }
+  .menu .sep { height: 1px; margin: 6px 4px; background: var(--border); }
 
-  /* ── Tab strip (browser-style) ── */
-  .tabstrip { height: var(--tabstrip-h); flex: 0 0 var(--tabstrip-h); display: flex;
-              align-items: flex-end; gap: 2px; padding: 0 6px;
-              background: var(--surface); border-bottom: 1px solid var(--border); }
-  .tabstrip-spacer { flex: 1; min-width: 8px; }
-  .tabs-scroll { display: flex; align-items: flex-end; gap: 2px; overflow-x: auto;
-                 scrollbar-width: none; max-width: 100%; }
-  .tabs-scroll::-webkit-scrollbar { display: none; }
-  /* 页签 = 容器 + 两个真按钮（切换 / 关闭）。此前关闭键是按钮里的一个
-     span：进不了 Tab 序，键盘用户关不了页签，页签的可访问名称里还混着
-     "✕"。切换键沿用原先按钮的排版；全局 button 样式在这里还原。 */
-  .tab { position: relative; height: 32px; min-width: 112px; max-width: 220px; display: flex;
-         align-items: center; padding: 0 8px 0 0; cursor: pointer;
-         border-radius: var(--r-lg) var(--r-lg) 0 0; background: transparent; color: var(--muted);
-         font: 500 13px var(--font-ui); white-space: nowrap; }
-  .tab:hover { background: var(--surface-hover); color: var(--fg); }
-  .tab.is-active { background: var(--bg); color: var(--fg); }
-  /* 选中指示条用 border 画（高对比度模式下 background 会被抹掉）。 */
-  .tab.is-active::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 0;
-                           border-top: 2px solid var(--accent);
-                           border-radius: var(--r-lg) var(--r-lg) 0 0; }
-  .tab-ico { font-size: 13px; flex: 0 0 14px; text-align: center; }
-  .tab-label { overflow: hidden; text-overflow: ellipsis; flex: 1; text-align: left; }
-  .tab .tab-btn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 100%;
-                  padding: 0 6px 0 12px; border: none; background: transparent; color: inherit;
-                  border-radius: var(--r-lg) var(--r-lg) 0 0; font: inherit; text-align: left; }
-  .tab .tab-btn:hover { border: none; }
-  .tab button.tab-close { width: 16px; height: 16px; flex: 0 0 16px; display: grid; place-items: center;
-                          padding: 0; border: none; background: transparent; color: var(--faint);
-                          cursor: pointer; border-radius: var(--r-sm); font-size: 12px; opacity: 0; transition: opacity .12s; }
-  .tab:hover .tab-close, .tab.is-active .tab-close, .tab:focus-within .tab-close { opacity: 1; }
-  .tab button.tab-close:hover { background: var(--surface-hover); color: var(--fg); border: none; }
-  .tab-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); flex: 0 0 7px; }
-  .newtab { width: 28px; height: 28px; flex: 0 0 28px; margin-bottom: 2px; display: grid;
-            place-items: center; border: none; background: transparent; color: var(--muted);
-            cursor: pointer; border-radius: var(--r-md); font-size: 15px; }
-  .newtab:hover { background: var(--surface-hover); color: var(--fg); }
-  .strip-right { display: flex; align-items: center; gap: 8px; padding-bottom: 5px; }
-  .badge { padding: 2px 9px; border-radius: 999px; font-size: 11.5px; border: 1px solid var(--border);
-           color: var(--muted); white-space: nowrap; }
-  .badge.upd { text-decoration: none; border-color: var(--accent); color: #79c0ff; cursor: pointer; }
-  .badge.on { color: var(--success); border-color: var(--success); }
-  .badge.off { color: var(--muted); }
-  .badge.mgd { color: var(--info); border-color: var(--info); }
+  /* ── 内容区（子 webview 承载区；壳内页面盖在它上面）── */
+  #frameWrap { position: relative; flex: 1; min-height: 0; background: var(--bg); }
+  #gwDown { position: absolute; inset: 0; display: none; place-items: center; z-index: 2; background: var(--bg); }
+  #gwDown.show { display: grid; }
+  .gw-down-card { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 460px;
+                  padding: 0 24px; text-align: center; }
+  .gw-down-ico { width: 64px; height: 64px; display: grid; place-items: center; margin-bottom: 10px;
+                 border-radius: 18px; background: var(--surface); border: 1px solid var(--border);
+                 color: var(--accent-text); }
+  .gw-down-ico .ico { width: 30px; height: 30px; }
+  .gw-down-card h2 { font-size: 17px; font-weight: 650; }
+  .gw-down-card p { font-size: 13px; line-height: 1.6; color: var(--muted); }
+  #gwDownErr { display: none; width: 100%; max-height: 180px; overflow: auto; margin-top: 10px; padding: 10px 12px;
+               background: var(--surface); border: 1px solid rgba(248,81,73,.45); border-radius: var(--r-md);
+               color: var(--danger); font: 12px/1.6 var(--font-mono); white-space: pre-wrap;
+               word-break: break-all; text-align: left; user-select: text; }
+  #gwDownErr.show { display: block; }
 
-  /* ── Content (child webview target) ── */
-  #frameWrap { position: relative; flex: 1; display: flex; background: var(--bg); min-height: 0; }
-  #gwDown { position: absolute; inset: 0; display: none; place-items: center; z-index: 2;
-            background: var(--bg); color: var(--muted); text-align: center; }
-  .gw-down-card { display: flex; flex-direction: column; align-items: center; gap: 8px;
-                  max-width: 460px; padding: 0 24px; }
-  .gw-down-glyph { font-size: 40px; opacity: .5; }
-  .gw-down-card h2 { font-size: 17px; font-weight: 600; color: var(--fg); }
-  .gw-down-card p { font-size: 13px; line-height: 1.7; }
-  button.xl { margin-top: 10px; padding: 11px 30px; font-size: 15px; font-weight: 600; }
+  .shell-page { position: absolute; inset: 0; z-index: 3; display: none; background: var(--bg); }
+  .shell-page.is-active { display: flex; }
 
-  /* ── Status bar ── */
-  .statusbar { height: var(--statusbar-h); flex: 0 0 var(--statusbar-h); display: flex;
-               align-items: center; gap: 10px; padding: 0 10px; background: var(--surface);
-               border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
-  .sb-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: 0 0 7px; }
-  .sb-dot.on { background: var(--success); box-shadow: 0 0 0 3px rgba(63,185,80,.16); }
-  .sb-dot.warn { background: var(--warning); }
-  .sb-sep { color: var(--border); }
-  .sb-mono { font-family: var(--font-mono); font-size: 11.5px; }
-  /* 状态文字可截断，动作区永不被挤出窗口（flex:0 0 auto）——曾因文字变宽
-     把「启动网关」推到可视区之外。 */
-  #sbText, #sbBase { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .statusbar .msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
-                    white-space: nowrap; margin: 0; color: var(--muted); font-size: 11.5px; }
-  .statusbar .msg.err { color: var(--danger); }
-  .statusbar .msg.ok { color: var(--success); }
-  .sb-actions { display: flex; gap: 6px; flex: 0 0 auto; }
-  .sb-actions button { padding: 4px 12px; font-size: 12px; }
+  /* ── 按钮 ── */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px;
+         padding: 0 14px; background: var(--surface-hover); color: var(--fg); border: 1px solid var(--border);
+         border-radius: var(--r-md); font: 500 13px var(--font-ui); cursor: pointer; white-space: nowrap; }
+  .btn:hover:not(:disabled) { background: var(--surface-active); border-color: var(--muted); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.primary, .btn.primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent);
+         color: #fff; font-weight: 600; }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn.danger { color: var(--danger); }
+  .btn.danger:hover:not(:disabled) { background: rgba(248,81,73,.12); border-color: var(--danger); }
+  .btn.lg { height: 40px; padding: 0 22px; font-size: 14px; }
+  .btn.square { width: 32px; padding: 0; }
+  .btn .ico { width: 15px; height: 15px; }
+  .btn.primary:focus-visible { outline-color: var(--accent-text); }
 
-  /* ── Buttons & inputs ── */
-  button { background: var(--surface-hover); color: var(--fg); border: 1px solid var(--border);
-           border-radius: var(--r-md); padding: 6px 12px; cursor: pointer; font: 500 13px var(--font-ui); }
-  /* 悬停反馈不给禁用态（:not 排除，而不是靠后面的规则覆盖）。 */
-  button:hover:not(:disabled) { border-color: var(--muted); }
-  button:disabled { opacity: .45; cursor: not-allowed; }
-  button.primary { background: rgba(31,111,235,.22); border-color: #316dca; color: #cae0ff; }
-  button.primary:hover:not(:disabled) { background: rgba(31,111,235,.32); }
-  button.danger { background: rgba(218,54,52,.2); border-color: #b62324; color: #ffd7d5; }
-  button.danger:hover:not(:disabled) { background: rgba(218,54,52,.3); }
-  select, input { background: var(--bg); color: var(--fg); border: 1px solid var(--border);
-                  border-radius: var(--r-md); padding: 6px 9px; font-size: 13px; }
-  select { cursor: pointer; }
-  input { width: 100%; }
-  /* 焦点环用 outline：高对比度模式会抹掉 box-shadow，outline 仍在。 */
-  input:focus, select:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px;
-                                                     border-color: var(--accent); }
+  /* ── 输入控件 ── */
+  .field, select { height: 32px; width: 100%; min-width: 0; padding: 0 10px; background: var(--bg);
+                  color: var(--fg); border: 1px solid var(--border); border-radius: var(--r-md);
+                  font: 400 13px var(--font-ui); }
+  .field.mono { font-family: var(--font-mono); font-size: 12.5px; }
+  .field::placeholder { color: var(--faint); }
+  .field:hover, select:hover { border-color: var(--muted); }
+  select { appearance: none; -webkit-appearance: none; padding-right: 32px; cursor: pointer;
+           background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238b949e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+           background-repeat: no-repeat; background-position: right 9px center; }
+  .field:focus-visible, select:focus-visible { border-color: var(--accent-text); }
+  /* 开关（role="switch"）：状态由滑块位置表达，强制色模式下也看得出来。 */
+  .switch { position: relative; width: 42px; height: 24px; flex: 0 0 42px; border: none; border-radius: 999px;
+            background: var(--surface-active); cursor: pointer; }
+  .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px;
+                   border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.45);
+                   transition: transform .18s; }
+  @media (prefers-reduced-motion: no-preference) { .switch { transition: background .18s; } }
+  @media (prefers-reduced-motion: reduce) { .switch::after { transition: none; } }
+  .switch[aria-checked="true"] { background: var(--accent); }
+  .switch[aria-checked="true"]::after { transform: translateX(18px); }
 
-  /* ── Shell pages (设置/关于：壳内页面，与 dashboard 页签同级) ── */
-  .shell-page { position: absolute; inset: 0; z-index: 3; overflow-y: auto; padding: 24px 28px;
-                background: var(--bg); display: none; }
-  .shell-page.is-active { display: block; }
-  .page-head { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
-  .page-sub { color: var(--muted); font-size: 12.5px; margin: 0 0 20px; }
-  .card { background: var(--surface-raised); border: 1px solid var(--border);
-          border-radius: var(--r-xl); padding: 18px 20px; margin-bottom: 16px;
-          max-width: 780px; }
-  .card h3 { font-size: 13px; font-weight: 600; margin: 0 0 12px; color: var(--fg); }
-  .card h3 .hint { font-weight: 400; color: var(--faint); font-size: 12px; margin-left: 8px; }
-  .modal-tabs { display: flex; gap: 2px; margin: 0 0 18px; border-bottom: 1px solid var(--border); }
-  .modal-tabs .mtab { border: none; border-bottom: 2px solid transparent; background: transparent;
-    color: var(--muted); padding: 8px 14px; cursor: pointer; font-size: 13px; border-radius: 0; }
-  .modal-tabs .mtab:hover { color: var(--fg); }
-  /* 选中态只从 aria-selected 取：视觉态与无障碍态不可能不一致。指示条是 border。 */
-  .modal-tabs .mtab[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
-  .mpanel { display: none; }
-  .mpanel.is-active { display: block; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .grid label:first-child { grid-column: 1 / -1; }
-  .grid label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
-  .grid button { grid-column: 2; justify-self: end; align-self: end; }
-  .row2 { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: end; }
-  .row2 + .row2 { margin-top: 12px; }
-  .row2 label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--muted); }
-  /* 勾选行（通用设置）：整行可点，勾选框保持原生 accent 色。 */
-  .check-row { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--fg); cursor: pointer; padding: 2px 0; }
-  .about-wrap { max-width: 430px; text-align: center; margin: 40px auto 0; }
-  .about-logo { font-size: 42px; margin: 4px 0 8px; }
-  .about-wrap h2 { margin: 0 0 6px; font-size: 19px; }
-  .about-wrap p { margin: 7px 0; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
-  .about-links a { color: var(--accent); text-decoration: none; margin: 0 4px; }
-  .about-links a:hover { text-decoration: underline; }
-  .about-license { font-size: 11.5px; color: var(--faint); }
-  /* 版本行：桌面端 + 网关 + 平台，chip 式（可选中复制用于报障） */
-  .ver-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 12px 0 4px; }
+  /* ── 设置（系统设置范式：分类栏 + 分组表单行）── */
+  .settings { display: flex; width: 100%; min-height: 0; }
+  .set-nav { width: 196px; flex: 0 0 196px; padding: 14px 10px; background: var(--surface);
+             border-right: 1px solid var(--border-muted); display: flex; flex-direction: column;
+             gap: 2px; overflow-y: auto; }
+  .set-cat { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 8px; width: 100%;
+             border: none; background: transparent; color: var(--text); border-radius: var(--r-md);
+             font: 500 13px var(--font-ui); cursor: pointer; text-align: left; }
+  .set-cat:hover { background: var(--surface-hover); color: var(--fg); }
+  .set-cat.is-active, .set-cat.is-active:hover { background: var(--surface-active); color: var(--fg); font-weight: 600; }
+  .tile { width: 26px; height: 26px; flex: 0 0 26px; display: grid; place-items: center;
+          border-radius: 7px; color: #fff; }
+  .tile .ico { width: 15px; height: 15px; stroke-width: 2; }
+  .tile-purple { background: linear-gradient(180deg, #a371f7, #8957e5); }
+  .tile-blue { background: linear-gradient(180deg, #388bfd, #1f6feb); }
+  .tile-green { background: linear-gradient(180deg, #46d160, #2da44e); }
+  .set-body { flex: 1; min-width: 0; overflow-y: auto; padding: 22px 28px 32px; user-select: text; }
+  .set-pane { display: none; max-width: 680px; }
+  .set-pane.is-active { display: block; }
+  .set-pane > h2 { font-size: 18px; font-weight: 650; letter-spacing: -.01em; margin: 0 0 16px; }
+  .group { background: var(--surface); border: 1px solid var(--border-muted); border-radius: var(--r-xl);
+           margin-bottom: 18px; overflow: hidden; }
+  .group > h3 { font-size: 12px; font-weight: 600; color: var(--muted); padding: 12px 18px 6px; }
+  .g-row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 0 14px; align-items: center;
+           padding: 12px 18px; }
+  .g-row + .g-row, .group > h3 + .g-row { border-top: 1px solid var(--border-muted); }
+  /* is-stack：控件另起一行（文本输入类），对齐在文字列下面。 */
+  .g-row.is-stack { grid-template-columns: 34px minmax(0, 1fr); }
+  .g-ico { width: 30px; height: 30px; display: grid; place-items: center; border-radius: var(--r-md);
+           background: var(--surface-raised); color: var(--muted); }
+  .g-ico .ico { width: 16px; height: 16px; }
+  .g-text { min-width: 0; }
+  .g-label { display: block; font-size: 13px; font-weight: 500; color: var(--fg); }
+  .g-text p { font-size: 12px; line-height: 1.55; color: var(--muted); margin-top: 2px; }
+  .control { display: flex; align-items: center; gap: 8px; }
+  .control select { width: auto; min-width: 190px; }
+  .control .field { flex: 1 1 auto; }
+  .is-stack .control { grid-column: 2; margin-top: 8px; }
+  .is-stack .control .field { max-width: 460px; }
+  .g-actions { display: flex; gap: 8px; flex-wrap: wrap; padding: 14px 18px 16px; }
+  .g-row + .g-actions { border-top: 1px solid var(--border-muted); }
+  .result { display: none; margin: 0 18px 16px; padding: 12px 14px; max-height: 220px; overflow: auto;
+            background: var(--bg); border: 1px solid var(--border-muted); border-radius: var(--r-md);
+            color: var(--text); font: 12px/1.6 var(--font-mono); white-space: pre-wrap; word-break: break-all; }
+  .result.show { display: block; }
+  .result.err { color: var(--danger); border-color: rgba(248,81,73,.45); }
+  .keys { width: 100%; border-collapse: collapse; }
+  .keys td { padding: 9px 18px; font-size: 13px; }
+  .keys td:last-child { text-align: right; color: var(--muted); }
+  .keys tr + tr td { border-top: 1px solid var(--border-muted); }
+  kbd { display: inline-block; min-width: 22px; padding: 2px 6px; margin: 0 1px; border: 1px solid var(--border);
+        border-bottom-width: 2px; border-radius: var(--r-sm); background: var(--surface-raised);
+        color: var(--text); font: 500 11.5px var(--font-mono); text-align: center; }
+
+  /* ── 关于 ── */
+  .about { display: flex; flex-direction: column; align-items: center; justify-content: center;
+           width: 100%; padding: 24px; text-align: center; user-select: text; }
+  .about-mark { width: 88px; height: 88px; margin-bottom: 18px; border-radius: 22px;
+                box-shadow: 0 10px 28px rgba(31,111,235,.28); }
+  .about h2 { font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
+  .about-tag { max-width: 440px; margin: 8px 0 16px; font-size: 13px; line-height: 1.6; color: var(--muted); }
+  .ver-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 20px; }
   .ver-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px;
-              background: var(--surface-raised); border: 1px solid var(--border);
-              border-radius: 999px; font-size: 12.5px; }
+              background: var(--surface); border: 1px solid var(--border-muted); border-radius: 999px;
+              font-size: 12.5px; color: var(--muted); }
   .ver-chip b { font-weight: 600; color: var(--fg); font-family: var(--font-mono); font-size: 12px; }
-  .ver-chip span { color: var(--faint); font-size: 11.5px; }
   .ver-chip.pending b { color: var(--faint); font-weight: 400; }
-  button.ghost { background: transparent; }
-  #aboutCheck, #aboutCopy { margin-top: 12px; }
-  #aboutCopy { margin-left: 8px; }
+  .about-actions { display: flex; gap: 8px; }
+  .about-result { min-height: 20px; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
+  .about-result.ok { color: var(--success); }
+  .about-result.err { color: var(--danger); }
+  .about-links { margin-top: 18px; font-size: 12.5px; }
+  .about-links a { color: var(--accent-text); text-decoration: none; margin: 0 6px; }
+  .about-links a:hover { text-decoration: underline; }
+  .about-license { margin-top: 6px; font-size: 12px; color: var(--faint); }
 
-  /* ── Empty state (no tabs open) ── */
-  .empty-state { position: absolute; inset: 0; z-index: 1; display: none; place-items: center; text-align: center; }
-  .empty-state .glyph { font-size: 40px; opacity: .55; }
-  .empty-state h2 { margin: 12px 0 6px; font-size: 15px; font-weight: 600; }
-  .empty-state p { color: var(--muted); font-size: 12.5px; margin-bottom: 14px; }
-  .chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-  .chip { padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px;
-          background: transparent; color: var(--muted); font-size: 12.5px; cursor: pointer; }
-  .chip:hover { background: var(--surface-hover); color: var(--fg); border-color: var(--muted); }
+  /* ── 对话框（关闭询问 / 停止网关确认）── */
+  dialog.sheet { margin: auto; max-width: min(440px, calc(100vw - 48px)); padding: 0; border: none;
+                 background: transparent; color: var(--fg); }
+  dialog.sheet::backdrop { background: rgba(1,4,9,.62); }
+  .sheet-card { padding: 22px 22px 18px; background: var(--surface-raised); border: 1px solid var(--border);
+                border-radius: 14px; box-shadow: 0 24px 64px rgba(0,0,0,.55); text-align: center; }
+  .sheet-card h2 { font-size: 15px; font-weight: 650; margin-bottom: 8px; }
+  .sheet-card p { font-size: 13px; line-height: 1.6; color: var(--muted); }
+  .sheet-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 
-  /* ── Typography & contrast preferences ── */
-  .lang { padding: 3px 8px; font-size: 11.5px; } /* 语言菜单（原先写在行内 style 里） */
-  h1, h2, h3 { text-wrap: balance; }             /* 短标题：各行长度均衡 */
-  p { text-wrap: pretty; }                       /* 正文：避免末行孤字 */
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
   /* 设计用了低对比度的边框与次要文字：对主动要求更高对比度的用户做加固。 */
   @media (prefers-contrast: more) {
-    :root { --border: #6e7681; --border-muted: #484f58; --faint: #a3acb8; }
+    :root { --border: #6e7681; --border-muted: #484f58; --faint: #a3acb8; --text: #d5dce4; --muted: #9ea7b2; }
   }
 </style>
 </head>
 <body>
 <div class="app">
-  <!-- ── Left sidebar: navigation ── -->
+  <!-- ── 侧栏：单层导航（图标 + 文字）── -->
   <aside class="sidebar" id="sidebar">
-    <div class="side-head">
-      <div class="side-logo" aria-hidden="true">⚡</div>
-      <h1 class="side-brand">OmniFusion</h1>
-      <button type="button" class="side-collapse" id="sideCollapse" title="Ctrl+B" aria-label="Collapse sidebar" aria-expanded="true">«</button>
+    <div class="side-brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><defs><linearGradient id="markGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f6feb"/><stop offset="1" stop-color="#3fb950"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#markGrad)"/><path d="M17.6 4.5 8.2 17.6c-.3.4 0 1 .5 1h5.6l-1 8.4c-.1.7.8 1 1.2.5l9.3-13.1c.3-.4 0-1-.5-1h-5.6l1-8.4c.1-.7-.8-1-1.2-.5Z" fill="#fff"/></svg>
+      <h1 class="brand-name">OmniFusion</h1>
+      <button type="button" class="ibtn" id="sideCollapse" title="Ctrl+B" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="sideNav"></button>
     </div>
     <nav class="side-nav" id="sideNav" aria-label="Pages"></nav>
+    <div class="side-foot">
+      <button type="button" class="gw-chip" id="gwChip"><span class="dot" id="gwChipDot" aria-hidden="true"></span><span id="gwChipText"></span></button>
+    </div>
   </aside>
 
-  <!-- ── Main column: tab strip + content + status bar ── -->
+  <!-- ── 主列：工具栏 + 内容 ── -->
   <div class="main">
-    <!-- 顶栏（页签条 + 窗口级控件）是页面的 banner 地标。 -->
-    <header class="tabstrip">
-      <!-- 页面导航（浏览器式页签），不是 tablist：tabs 模式留给同一视图内的分区切换。 -->
-      <nav class="tabs-scroll" id="tabs" aria-label="Open pages"></nav>
-      <button type="button" class="newtab" id="newTab" title="" aria-label="Open a new tab">+</button>
-      <div class="tabstrip-spacer"></div>
-      <div class="strip-right">
-        <a id="updateBadge" class="badge upd" style="display:none" target="_blank" rel="noopener noreferrer"></a>
-        <span class="badge off" id="statusBadge"></span>
-        <select id="selLang" class="lang" aria-label="Language">
-          <option value="auto">跟随系统 / Auto</option>
-          <option value="zh">中文</option>
-          <option value="en">English</option>
-        </select>
+    <!-- 顶栏是页面的 banner 地标：页面名 / 瞬时消息 / 网关状态与动作。 -->
+    <header class="toolbar">
+      <h2 class="tb-title" id="tbTitle">OmniFusion</h2>
+      <div class="tb-msg" id="tbMsg" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+      <div class="tb-actions">
+        <button type="button" class="upd" id="updateBadge"></button>
+        <div class="gw-wrap">
+          <button type="button" class="pill" id="gwPill" aria-haspopup="menu" aria-expanded="false" aria-controls="gwMenu">
+            <span class="dot" id="gwPillDot" aria-hidden="true" hidden></span><span id="gwPillText"></span>
+          </button>
+          <div class="menu" id="gwMenu" role="menu" aria-labelledby="gwPill" hidden>
+            <button type="button" role="menuitem" id="miStop" data-ico="off"><span data-i18n="stop"></span></button>
+            <button type="button" role="menuitem" id="miReload" data-ico="refresh"><span data-i18n="menuReload"></span></button>
+            <div class="sep" role="separator"></div>
+            <button type="button" role="menuitem" id="miCopy" data-ico="copy"><span data-i18n="menuCopy"></span></button>
+            <button type="button" role="menuitem" id="miSettings" data-ico="settings"><span data-i18n="menuSettings"></span></button>
+          </div>
+        </div>
       </div>
     </header>
 
     <!-- 子 webview 承载区（Rust 侧精确覆盖此矩形）；壳内页面（设置/关于）
-         与之共用此区域，激活壳页面时隐藏子 webview。这一块就是页面的主内容地标。 -->
+         与之共用此区域，激活壳页面时隐藏子 webview。这一块是主内容地标。 -->
     <main id="frameWrap">
-      <!-- 网关未运行时的首选入口：整块内容区就是一个「启动网关」大按钮。
-           状态栏的小按钮不显眼，小白找不到——这里才是视线落点。 -->
+      <!-- 网关未运行：整块内容区就是「启动网关」的入口。 -->
       <div id="gwDown">
         <div class="gw-down-card">
-          <div class="gw-down-glyph" aria-hidden="true">⚡</div>
-          <h2 id="gwDownTitle"></h2>
+          <div class="gw-down-ico" data-ico="resilience" aria-hidden="true"></div>
+          <h2 id="gwDownTitle">网关未运行</h2>
           <p id="gwDownSub"></p>
-          <button type="button" id="btnStartBig" class="primary xl"></button>
-        </div>
-      </div>
-      <div class="empty-state" id="emptyState">
-        <div>
-          <div class="glyph" aria-hidden="true">⚡</div>
-          <h2 id="emptyTitle"></h2>
-          <p id="emptyDesc"></p>
-          <div class="chips" id="emptyChips"></div>
+          <button type="button" id="btnStartBig" class="btn primary lg" data-ico="power"><span data-i18n="start"></span></button>
+          <div id="gwDownErr" role="alert"></div>
         </div>
       </div>
 
-      <!-- 设置（内置页签：网关 / 密钥 / 客户端）。内部分区是真正的 tabs：
-           focusgroup 原生处理方向键（Chromium 150+），脚本负责选中态；
-           初始状态直接写在 HTML 里（首个选中，其余 hidden）。 -->
-      <div class="shell-page" id="page-settings">
-        <h2 class="page-head" id="settingsTitle"></h2>
-        <p class="page-sub" id="settingsSub"></p>
-        <div class="modal-tabs" role="tablist" focusgroup="tablist nomemory" aria-label="Settings sections">
-          <button type="button" class="mtab" id="mtab-gateway" role="tab" aria-selected="true" focusgroupstart data-tab="gateway"></button>
-          <button type="button" class="mtab" id="mtab-keys" role="tab" aria-selected="false" data-tab="keys"></button>
-          <button type="button" class="mtab" id="mtab-clients" role="tab" aria-selected="false" data-tab="clients"></button>
-          <button type="button" class="mtab" id="mtab-general" role="tab" aria-selected="false" data-tab="general"></button>
-        </div>
-        <div class="mpanel is-active" id="tab-gateway" role="tabpanel" aria-labelledby="mtab-gateway">
-          <div class="card">
-            <h3><span id="cardGateway"></span></h3>
-            <div class="grid">
-              <label><span id="lblBin"></span><input id="inBin" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
-              <label><span id="lblConfig"></span><input id="inConfig" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
-              <label><span id="lblBase"></span><input id="inBase" value="http://127.0.0.1:20130" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
-              <button type="button" id="btnSave"></button>
+      <!-- ── 设置：分类栏 + 分组表单 ── -->
+      <section class="shell-page" id="page-settings" aria-labelledby="settingsTitle">
+        <div class="settings">
+          <nav class="set-nav" id="setNav" aria-label="Settings sections">
+            <button type="button" class="set-cat is-active" data-cat="general" aria-current="true"><span class="tile tile-purple" data-ico="general" aria-hidden="true"></span><span data-i18n="catGeneral">通用</span></button>
+            <button type="button" class="set-cat" data-cat="gateway"><span class="tile tile-blue" data-ico="gateway" aria-hidden="true"></span><span data-i18n="catGateway">网关</span></button>
+            <button type="button" class="set-cat" data-cat="clients"><span class="tile tile-green" data-ico="clients" aria-hidden="true"></span><span data-i18n="catClients">客户端</span></button>
+          </nav>
+          <div class="set-body" id="setBody">
+            <!-- 通用：启动与关闭、语言、快捷键 -->
+            <div class="set-pane is-active" id="pane-general" aria-label="通用">
+              <h2 data-i18n="catGeneral">通用</h2>
+              <div class="group">
+                <div class="g-row">
+                  <span class="g-ico" data-ico="power" aria-hidden="true"></span>
+                  <div class="g-text"><span class="g-label" id="lblAutostart" data-i18n="rowAutostart">开机自启</span><p data-i18n="rowAutostartDesc"></p></div>
+                  <button type="button" class="switch" id="swAutostart" role="switch" aria-checked="true" aria-labelledby="lblAutostart"></button>
+                </div>
+                <div class="g-row">
+                  <span class="g-ico" data-ico="close" aria-hidden="true"></span>
+                  <div class="g-text"><label class="g-label" for="selClose" data-i18n="rowClose">关闭窗口时</label><p data-i18n="rowCloseDesc"></p></div>
+                  <div class="control"><select id="selClose"></select></div>
+                </div>
+                <div class="g-row">
+                  <span class="g-ico" data-ico="globe" aria-hidden="true"></span>
+                  <div class="g-text"><label class="g-label" for="selLang" data-i18n="rowLang">语言</label><p data-i18n="rowLangDesc"></p></div>
+                  <div class="control"><select id="selLang">
+                    <option value="auto">跟随系统 / Auto</option>
+                    <option value="zh">中文</option>
+                    <option value="en">English</option>
+                  </select></div>
+                </div>
+              </div>
+              <div class="group">
+                <h3 data-i18n="groupKeys">键盘快捷键</h3>
+                <table class="keys"><tbody>
+                  <tr><td data-i18n="keySidebar"></td><td><kbd>Ctrl</kbd>+<kbd>B</kbd></td></tr>
+                  <tr><td data-i18n="keySettings"></td><td><kbd>Ctrl</kbd>+<kbd>,</kbd></td></tr>
+                  <tr><td data-i18n="keyPages"></td><td><kbd>Ctrl</kbd>+<kbd>1</kbd>…<kbd>8</kbd></td></tr>
+                  <tr><td data-i18n="keyQuit"></td><td><kbd>Ctrl</kbd>+<kbd>Q</kbd></td></tr>
+                </tbody></table>
+              </div>
             </div>
-          </div>
-          <div class="card">
-            <h3><span id="cardToken"></span><span class="hint" id="cardTokenHint"></span></h3>
-            <div class="row2">
-              <label><span id="lblKey"></span><input id="inKey" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
-              <button type="button" id="btnKey" class="primary"></button>
-            </div>
-          </div>
-        </div>
-        <div class="mpanel" id="tab-keys" role="tabpanel" aria-labelledby="mtab-keys" hidden>
-          <div class="card">
-            <h3><span id="cardKeys"></span><span class="hint" id="cardKeysHint"></span></h3>
-            <div class="row2">
-              <label><span id="lblProvider"></span>
-                <select id="selProvider">
-                  <!-- 动态填充：init 时拉网关 keys API（注册表 38 家，含
-                       新厂商自动跟上），fallback 保留最小骨架防网关未起。 -->
-                </select>
-              </label>
-              <button type="button" id="btnKeyAdd"></button>
-              <button type="button" id="btnSignup" title=""></button>
-            </div>
-            <div class="msg" id="keyAddHint"></div>
-          </div>
-        </div>
-        <div class="mpanel" id="tab-clients" role="tabpanel" aria-labelledby="mtab-clients" hidden>
-          <div class="card">
-            <h3><span id="cardClients"></span><span class="hint" id="cardClientsHint"></span></h3>
-            <div class="row2">
-              <label><span id="lblClient"></span>
-                <select id="selClient">
-                  <option value="claude">Claude Code</option>
-                  <option value="codex">Codex CLI</option>
-                  <option value="gemini">Gemini CLI</option>
-                  <option value="opencode">OpenCode</option>
-                  <option value="pi">pi（运维 AI，聚合密钥驱动）</option>
-                </select>
-              </label>
-              <button type="button" id="btnConnect"></button>
-            </div>
-            <div class="msg" id="connectHint"></div>
-          </div>
-        </div>
-        <div class="mpanel" id="tab-general" role="tabpanel" aria-labelledby="mtab-general" hidden>
-          <div class="card">
-            <h3><span id="cardGeneral"></span><span class="hint" id="cardGeneralHint"></span></h3>
-            <label class="check-row">
-              <input type="checkbox" id="chkAutostart" style="width:auto" />
-              <span id="lblAutostart"></span>
-            </label>
-            <p class="msg" id="autostartHint"></p>
-          </div>
-        </div>
-      </div>
 
-      <!-- 关于 -->
-      <div class="shell-page" id="page-about">
-        <div class="about-wrap">
-          <div class="about-logo" aria-hidden="true">⚡</div>
-          <h2>OmniFusion Desktop</h2>
+            <!-- 网关：进程、地址、令牌；厂商密钥在仪表盘的密钥页 -->
+            <div class="set-pane" id="pane-gateway" aria-label="网关">
+              <h2 data-i18n="catGateway">网关</h2>
+              <div class="group">
+                <div class="g-row is-stack">
+                  <span class="g-ico" data-ico="link" aria-hidden="true"></span>
+                  <div class="g-text"><label class="g-label" for="inBase" data-i18n="rowBase">网关地址</label><p data-i18n="rowBaseDesc"></p></div>
+                  <div class="control"><input class="field mono" id="inBase" value="http://127.0.0.1:20130" autocomplete="off" autocapitalize="off" spellcheck="false" /></div>
+                </div>
+                <div class="g-row is-stack">
+                  <span class="g-ico" data-ico="file" aria-hidden="true"></span>
+                  <div class="g-text"><label class="g-label" for="inBin" data-i18n="rowBin">ofd 可执行文件</label><p data-i18n="rowBinDesc"></p></div>
+                  <div class="control"><input class="field mono" id="inBin" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-ph="phBin" /></div>
+                </div>
+                <div class="g-row is-stack">
+                  <span class="g-ico" data-ico="fileCode" aria-hidden="true"></span>
+                  <div class="g-text"><label class="g-label" for="inConfig" data-i18n="rowConfig">配置文件</label><p data-i18n="rowConfigDesc"></p></div>
+                  <div class="control"><input class="field mono" id="inConfig" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-ph="phConfig" /></div>
+                </div>
+                <div class="g-row is-stack">
+                  <span class="g-ico" data-ico="token" aria-hidden="true"></span>
+                  <div class="g-text"><label class="g-label" for="inKey" data-i18n="rowToken">网关令牌</label><p data-i18n="rowTokenDesc"></p></div>
+                  <div class="control"><input class="field mono" id="inKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-ph="phKey" /><button type="button" class="btn square" id="btnEye" data-ico="eye" aria-pressed="false"></button><button type="button" class="btn" id="btnKey" data-i18n="readKey"></button></div>
+                </div>
+                <div class="g-actions"><button type="button" class="btn primary" id="btnSave" data-i18n="save"></button></div>
+              </div>
+              <div class="group">
+                <div class="g-row">
+                  <span class="g-ico" data-ico="keys" aria-hidden="true"></span>
+                  <div class="g-text"><span class="g-label" data-i18n="rowProviderKeys">厂商 API 密钥</span><p data-i18n="rowProviderKeysDesc"></p></div>
+                  <div class="control"><button type="button" class="btn" id="btnOpenKeys" data-i18n="manageKeys"></button></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 客户端：应用内执行接入并显示结果 -->
+            <div class="set-pane" id="pane-clients" aria-label="客户端">
+              <h2 data-i18n="catClients">客户端</h2>
+              <div class="group">
+                <div class="g-row is-stack">
+                  <span class="g-ico" data-ico="clients" aria-hidden="true"></span>
+                  <div class="g-text"><label class="g-label" for="selClient" data-i18n="rowClient"></label><p data-i18n="rowClientDesc"></p></div>
+                  <div class="control"><select id="selClient">
+                    <option value="claude">Claude Code</option>
+                    <option value="codex">Codex CLI</option>
+                    <option value="gemini">Gemini CLI</option>
+                    <option value="opencode">OpenCode</option>
+                    <option value="pi">pi（运维 AI，聚合密钥驱动）</option>
+                  </select></div>
+                </div>
+                <div class="g-actions">
+                  <button type="button" class="btn primary" id="btnConnect" data-i18n="connect"></button>
+                  <button type="button" class="btn" id="btnDisconnect" data-i18n="disconnect"></button>
+                </div>
+                <pre class="result" id="connectOut"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ── 关于 ── -->
+      <section class="shell-page" id="page-about" aria-labelledby="aboutTitle">
+        <div class="about">
+          <svg class="about-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><defs><linearGradient id="markGradAbout" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f6feb"/><stop offset="1" stop-color="#3fb950"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#markGradAbout)"/><path d="M17.6 4.5 8.2 17.6c-.3.4 0 1 .5 1h5.6l-1 8.4c-.1.7.8 1 1.2.5l9.3-13.1c.3-.4 0-1-.5-1h-5.6l1-8.4c.1-.7-.8-1-1.2-.5Z" fill="#fff"/></svg>
+          <h2 id="aboutTitle">OmniFusion Desktop</h2>
+          <p class="about-tag" data-i18n="aboutDesc"></p>
           <div class="ver-row" id="aboutVersion"></div>
-          <p id="aboutDesc"></p>
+          <div class="about-actions">
+            <button type="button" class="btn" id="aboutCheck" data-i18n="checkUpdates"></button>
+            <button type="button" class="btn" id="aboutCopy" data-i18n="aboutCopy"></button>
+          </div>
+          <p class="about-result" id="aboutResult" role="status" aria-live="polite"></p>
           <p class="about-links">
-            <a href="https://github.com/swsgbl/omnifusion" target="_blank">GitHub</a> ·
-            <a href="https://atomgit.com/hongfu/omnifusion" target="_blank">AtomGit</a> ·
-            <a href="https://github.com/swsgbl/omnifusion/blob/main/README.zh-CN.md" target="_blank">README</a> ·
-            <a id="aboutLicenseLink" href="https://github.com/swsgbl/omnifusion/blob/main/NOTICE" target="_blank">NOTICE</a>
+            <a href="https://github.com/swsgbl/omnifusion" target="_blank" rel="noopener noreferrer">GitHub</a> ·
+            <a href="https://atomgit.com/hongfu/omnifusion" target="_blank" rel="noopener noreferrer">AtomGit</a> ·
+            <a href="https://github.com/swsgbl/omnifusion/blob/main/README.zh-CN.md" target="_blank" rel="noopener noreferrer">README</a> ·
+            <a href="https://github.com/swsgbl/omnifusion/blob/main/NOTICE" target="_blank" rel="noopener noreferrer">NOTICE</a>
           </p>
-          <p class="about-license">Apache-2.0 · BYOK 本地优先 · 零遥测</p>
-          <button type="button" id="aboutCheck"></button>
-          <button type="button" id="aboutCopy" class="ghost"></button>
+          <p class="about-license" data-i18n="license"></p>
         </div>
-      </div>
+      </section>
     </main>
-
-    <!-- ── Status bar: gateway state + actions ── -->
-    <footer class="statusbar" id="statusbar">
-      <span class="sb-dot" id="sbDot" aria-hidden="true"></span>
-      <span id="sbText"></span>
-      <span class="sb-sep" aria-hidden="true">|</span>
-      <span class="sb-mono" id="sbBase"></span>
-      <!-- 状态消息是 live region：保存成功/失败会被读屏播报。 -->
-      <div class="msg" id="msg" role="status"></div>
-      <div class="sb-actions">
-        <button type="button" id="btnRefresh"></button>
-        <button type="button" id="btnStart" class="primary"></button>
-        <button type="button" id="btnStop" class="danger"></button>
-      </div>
-    </footer>
   </div>
 </div>
 
+<!-- 对话框：关闭窗口时的「每次询问」、停止网关的确认 -->
+<dialog class="sheet" id="sheet" aria-labelledby="sheetTitle" aria-describedby="sheetText">
+  <div class="sheet-card">
+    <h2 id="sheetTitle"></h2>
+    <p id="sheetText"></p>
+    <div class="sheet-actions" id="sheetActions"></div>
+  </div>
+</dialog>
+
 <script>
 const { invoke } = window.__TAURI__.core;
-// 可打开的页面（顺序即侧边栏顺序）。
-// 可打开的页面。DASH_PAGES 由子 webview 承载（dashboard 路由）；
-// SHELL_PAGES 是壳内页面（设置要用 Tauri 命令，不能跑在网关源里）。
-// 两类都是标签页，侧边栏统一入口、统一开法。
+// DASH_PAGES 由子 webview 承载（网关的 dashboard 路由）；SHELL_PAGES 是
+// 壳内页面（要用 Tauri 命令，不能跑在网关源里）。侧栏是唯一的导航入口。
 const DASH_PAGES = ["chat", "providers", "keys", "usage", "compression", "resilience"];
 const SHELL_PAGES = ["settings", "about"];
 const PAGES = DASH_PAGES.concat(SHELL_PAGES);
-const PAGE_ICON = { chat: "💬", providers: "🔌", keys: "🔑", usage: "📊", compression: "🗜", resilience: "⚡", settings: "⚙", about: "ℹ" };
+const PAGE_ICON = { chat: "chat", providers: "providers", keys: "keys", usage: "usage",
+                    compression: "compression", resilience: "resilience", settings: "settings", about: "info" };
 const isShellPage = (id) => SHELL_PAGES.includes(id);
+
+// 线性图标（Lucide，ISC 许可）：24×24 viewBox 的内部标记。
+const ICON = {
+  chat: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  providers: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+  keys: '<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
+  usage: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+  compression: '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" x2="21" y1="10" y2="3"/><line x1="3" x2="10" y1="21" y2="14"/>',
+  resilience: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  general: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+  gateway: '<rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><line x1="6" x2="6.01" y1="6" y2="6"/><line x1="6" x2="6.01" y1="18" y2="18"/>',
+  clients: '<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>',
+  power: '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
+  close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  file: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/>',
+  fileCode: '<path d="M10 12.5 8 15l2 2.5"/><path d="m14 12.5 2 2.5-2 2.5"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/>',
+  token: '<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
+  refresh: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  off: '<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><path d="M12 2v10"/>',
+  up: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+  chevronsLeft: '<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+  chevronsRight: '<path d="m6 17 5-5-5-5"/><path d="m13 17 5-5-5-5"/>',
+};
+// icon() 用 DOM API 组装（标记是上面的常量，不经 HTML 解析器）。装饰性：
+// 按钮的名称就是旁边的文字。
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", "ico");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  svg.innerHTML = ICON[name] || "";
+  return svg;
+}
+
 const I18N = {
   zh: {
-    refresh: "刷新", start: "启动网关", stop: "停止", save: "保存",
-    readKey: "从 ofd 读取 Key", detecting: "检测中…",
-    lblBin: "ofd 可执行文件路径", phBin: "C:\\path\\to\\ofd.exe（留空则按 PATH 解析 ofd.exe）",
-    lblConfig: "配置文件（可选）", phConfig: "C:\\path\\to\\config.yaml（留空用内置默认值）",
-    lblBase: "网关地址",
-    lblKey: "网关 API Key（明文存于应用配置目录）",
-    phKey: "ofg-…（点击右侧按钮从 ofd 读取）",
-    lblProvider: "提供商密钥管理", btnKeyAdd: "添加/更新密钥…", btnSignup: "申请密钥 ↗",
-    signupHint: "在浏览器打开该厂商的官方申请页", msgSignupFail: "打开申请页失败: ",
-    keyAddHint: "在弹出的控制台窗口中粘贴密钥（输入隐藏），完成后窗口自动可关",
-    msgKeyAddOk: "已打开密钥录入控制台（完成后刷新状态）", msgKeyAddFail: "拉起录入失败: ",
-    lblClient: "接入 CLI 客户端", btnConnect: "一键接入…",
-    connectHint: "弹出控制台自动写入该 CLI 的配置（原文件自动备份），完成后重启对应 CLI 生效",
-    msgConnectOk: "已打开接入控制台（写入详情见控制台）", msgConnectFail: "拉起接入失败: ",
     tabs: { chat: "对话", providers: "提供商", keys: "密钥", usage: "用量", compression: "压缩", resilience: "弹性", settings: "设置", about: "关于" },
-    navMain: "导航", navSystem: "系统",
-    settingsSub: "网关接入、密钥与客户端配置。所有设置只影响本机，不涉及云端。",
-    cardGateway: "网关进程", cardToken: "网关令牌", cardTokenHint: "页面与 API 的访问凭证，仅存本机",
-    cardKeys: "厂商密钥", cardKeysHint: "每家独立申请；密钥加密存于本机，不经过任何服务器",
-    cardClients: "接入 CLI 工具", cardClientsHint: "把聚合密钥写进本机已装的 CLI（自动备份原配置）",
-    gwDownTitle: "网关未运行",
-    gwDownSub: "点击下面的按钮即可启动（安装包自带网关，无需另外下载）",
-    miSettings: "设置", miUpdate: "检查更新", miAbout: "关于",
-    newTab: "打开新标签页",
-    emptyTitle: "没有打开的页面", emptyDesc: "从左侧菜单打开一个页面，它会在这里以标签页显示",
-    tabGateway: "网关", tabKeys: "密钥", tabClients: "客户端", tabGeneral: "通用",
-    cardGeneral: "通用", cardGeneralHint: "借自 macOS 的使用习惯",
-    lblAutostart: "开机自启（登录后静默驻留托盘，不出窗口）",
-    autostartHint: "登录 Windows 后自动在后台启动网关，不抢焦点；左键点托盘图标随时唤起。此处与托盘菜单的「开机自启」勾选项同步。",
-    verDesktop: "桌面端", verGateway: "网关", verUnknown: "未运行",
-    aboutCopy: "复制版本信息", aboutCopied: "已复制到剪贴板",
-    sideNavLabel: "页面", openPages: "已打开的页面", closeTab: "关闭标签页：{t}", langLabel: "语言",
-    collapseSidebar: "收起侧边栏", expandSidebar: "展开侧边栏", settingsTabs: "设置分区",
+    navGateway: "控制台", navApp: "应用",
+    sideNavLabel: "页面", settingsSections: "设置分类",
+    collapseSidebar: "收起侧边栏", expandSidebar: "展开侧边栏",
+    start: "启动网关", stop: "停止网关", save: "保存", cancel: "取消", readKey: "从 ofd 读取",
+    gwRunning: "运行中", gwStopped: "网关未运行",
+    gwManagedHint: "由本应用启动", gwExternalHint: "由外部启动（命令行或其他工具）",
+    menuReload: "重新加载页面", menuCopy: "复制网关地址", menuSettings: "网关设置…",
+    copied: "已复制到剪贴板", copyFail: "复制失败: ",
+    stopTitle: "停止网关？", stopText: "正在进行的请求会中断。之后可以随时重新启动。",
+    closeTitle: "关闭 OmniFusion？", closeText: "窗口会收进右下角托盘，网关继续在后台服务。左键点托盘图标可随时再打开。",
+    closeToTray: "收进托盘", quit: "退出",
+    detecting: "检测中…",
+    gwDownTitle: "网关未运行", gwDownSub: "点「启动网关」即可——安装包自带网关，无需另外下载。",
+    catGeneral: "通用", catGateway: "网关", catClients: "客户端",
+    rowAutostart: "开机自启", rowAutostartDesc: "登录 Windows 后在后台启动并驻留托盘，不弹出窗口。",
+    rowClose: "关闭窗口时", rowCloseDesc: "点窗口右上角的关闭按钮后发生什么。",
+    closeTray: "收进托盘（推荐）", closeQuit: "退出 OmniFusion", closeAsk: "每次询问",
+    rowLang: "语言", rowLangDesc: "界面与托盘菜单使用的语言。",
+    groupKeys: "键盘快捷键",
+    keySidebar: "收起 / 展开侧边栏", keySettings: "打开设置", keyPages: "切换页面", keyQuit: "退出应用",
+    rowBase: "网关地址", rowBaseDesc: "对话、CLI 和其他工具都连接这个地址。",
+    rowBin: "ofd 可执行文件", rowBinDesc: "留空使用安装包自带的网关。",
+    rowConfig: "配置文件", rowConfigDesc: "可选。留空使用安装目录里的 config.yaml。",
+    rowToken: "网关令牌", rowTokenDesc: "页面与 API 的访问凭证，只保存在本机。",
+    phBin: "留空 = 安装包自带的 ofd.exe", phConfig: "留空 = 安装目录的 config.yaml", phKey: "点右侧按钮从 ofd 读取",
+    rowProviderKeys: "厂商 API 密钥", rowProviderKeysDesc: "每家厂商独立申请；加密保存在本机，不会发送到任何服务器。",
+    manageKeys: "管理密钥",
+    rowClient: "把 CLI 指向 OmniFusion", rowClientDesc: "把网关地址与令牌写入该 CLI 的标准配置（原文件自动备份）。接入后重启该 CLI 即可使用。",
+    connect: "接入", disconnect: "撤销接入", showToken: "显示令牌", hideToken: "隐藏令牌",
+    connectBusy: "正在写入…", connectOk: "接入完成", connectFail: "接入没有完成",
     aboutDesc: "把全球免费大模型聚合到一个本地端点。BYOK 本地优先，零遥测，密钥永不出本机。",
-    updateFound: "✨ 发现新版本 {v}，已打开下载页", updateNone: "✓ 已是最新版本", updateFail: "检查更新失败: ",
-    detail: { managed: "运行中（本应用托管）", external: "运行中（外部启动）", stopped: "未运行" },
+    checkUpdates: "检查更新", aboutCopy: "复制版本信息",
+    verDesktop: "桌面端", verGateway: "网关", verUnknown: "未运行",
+    license: "Apache-2.0 · BYOK 本地优先 · 零遥测",
+    updateChip: "新版本 {v}", updateFound: "发现新版本 {v}，已打开下载页。", updateNone: "已是最新版本。",
+    updateCheckBusy: "正在检查…", updateFail: "检查更新失败: ",
+    msgSaved: "已保存", msgSaveFail: "保存失败: ", msgKeyOk: "已读取网关令牌", msgKeyFail: "读取失败: ",
+    msgStarting: "正在启动网关…", msgStarted: "网关已启动", msgStopped: "网关已停止", msgAlready: "网关已在运行",
+    msgStartFail: "启动失败: ", msgStopFail: "停止失败: ", msgProbeFail: "探测失败: ",
     err: {
       spawn_failed: "启动进程失败",
       early_exit: "网关进程立即退出（附日志尾部）：请检查二进制路径与配置文件",
-      health_timeout: "网关已拉起但 20s 内未就绪（首次运行可能因杀毒扫描较慢），点「刷新」查看",
-      not_managed: "当前实例非本应用托管（外部启动），请自行停止",
+      health_timeout: "网关已拉起但 20s 内未就绪（首次运行可能因杀毒扫描较慢），稍候会自动追上",
+      not_managed: "当前实例不是本应用启动的（外部启动），请自行停止",
       gateway_key_failed: "ofd gateway-key 退出码非 0", gateway_key_empty: "ofd gateway-key 输出为空",
+      client_connect_invalid: "未知的客户端",
     },
-    msgSaved: "设置已保存", msgSaveFail: "保存失败: ", msgKeyOk: "已读取网关 key", msgKeyFail: "读取失败: ",
-    msgStarting: "启动中…", msgStarted: "网关已启动", msgStopped: "已停止", msgAlready: "网关已在运行",
-    msgStartFail: "启动失败: ", msgStopFail: "停止失败: ", msgProbeFail: "探测失败: ",
-    healthOk: " · /healthz OK",
   },
   en: {
-    refresh: "Refresh", start: "Start Gateway", stop: "Stop", save: "Save",
-    readKey: "Read Key from ofd", detecting: "Checking…",
-    lblBin: "ofd executable path", phBin: "C:\\path\\to\\ofd.exe (empty = resolve from PATH)",
-    lblConfig: "Config file (optional)", phConfig: "C:\\path\\to\\config.yaml (empty = built-in defaults)",
-    lblBase: "Gateway base URL",
-    lblKey: "Gateway API Key (plaintext in the app config dir)",
-    phKey: "ofg-… (click the button on the right to read from ofd)",
-    lblProvider: "Provider key management", btnKeyAdd: "Add / update key…", btnSignup: "Get key ↗",
-    signupHint: "Opens the provider's official key page in your browser", msgSignupFail: "Failed to open: ",
-    keyAddHint: "Paste the key in the console window that opens (input hidden)",
-    msgKeyAddOk: "Key-entry console opened (refresh status when done)", msgKeyAddFail: "Failed to launch: ",
-    lblClient: "Connect a CLI client", btnConnect: "One-click connect…",
-    connectHint: "Opens a console that writes the CLI's config (original backed up); restart that CLI afterwards",
-    msgConnectOk: "Connect console opened (details in the console)", msgConnectFail: "Failed to launch: ",
     tabs: { chat: "Chat", providers: "Providers", keys: "Keys", usage: "Usage", compression: "Compression", resilience: "Resilience", settings: "Settings", about: "About" },
-    navMain: "Navigate", navSystem: "System",
-    settingsSub: "Gateway, keys and CLI wiring. Everything here is local-only.",
-    cardGateway: "Gateway process", cardToken: "Gateway token", cardTokenHint: "Credential for pages and API — stored locally",
-    cardKeys: "Provider keys", cardKeysHint: "Apply per provider; encrypted locally, never sent to any server",
-    cardClients: "Wire a CLI", cardClientsHint: "Writes the aggregated key into an installed CLI (original backed up)",
-    gwDownTitle: "Gateway is not running",
-    gwDownSub: "Click the button below to start it (the gateway is bundled — nothing to download)",
-    miSettings: "Settings", miUpdate: "Check for Updates", miAbout: "About",
-    newTab: "Open a new tab",
-    emptyTitle: "No pages open", emptyDesc: "Pick a page from the left menu — it opens here as a tab",
-    tabGateway: "Gateway", tabKeys: "API Keys", tabClients: "CLI Clients", tabGeneral: "General",
-    cardGeneral: "General", cardGeneralHint: "Habits borrowed from macOS",
-    lblAutostart: "Launch at login (silent, stays in the tray)",
-    autostartHint: "Starts hidden at login without stealing focus; left-click the tray icon to bring it back. Kept in sync with the tray menu's Launch-at-Login checkbox.",
-    verDesktop: "Desktop", verGateway: "Gateway", verUnknown: "not running",
-    aboutCopy: "Copy version info", aboutCopied: "Copied to clipboard",
-    sideNavLabel: "Pages", openPages: "Open pages", closeTab: "Close tab: {t}", langLabel: "Language",
-    collapseSidebar: "Collapse sidebar", expandSidebar: "Expand sidebar", settingsTabs: "Settings sections",
+    navGateway: "Console", navApp: "Application",
+    sideNavLabel: "Pages", settingsSections: "Settings sections",
+    collapseSidebar: "Collapse sidebar", expandSidebar: "Expand sidebar",
+    start: "Start Gateway", stop: "Stop Gateway", save: "Save", cancel: "Cancel", readKey: "Read from ofd",
+    gwRunning: "Running", gwStopped: "Gateway stopped",
+    gwManagedHint: "Started by this app", gwExternalHint: "Started outside this app (CLI or another tool)",
+    menuReload: "Reload page", menuCopy: "Copy gateway address", menuSettings: "Gateway settings…",
+    copied: "Copied to clipboard", copyFail: "Copy failed: ",
+    stopTitle: "Stop the gateway?", stopText: "Requests in progress are interrupted. You can start it again at any time.",
+    closeTitle: "Close OmniFusion?", closeText: "The window tucks into the tray and the gateway keeps serving in the background. Left-click the tray icon to open it again.",
+    closeToTray: "Tuck into tray", quit: "Quit",
+    detecting: "Checking…",
+    gwDownTitle: "Gateway is not running", gwDownSub: "Click Start — the gateway is bundled with the app, nothing to download.",
+    catGeneral: "General", catGateway: "Gateway", catClients: "Clients",
+    rowAutostart: "Launch at login", rowAutostartDesc: "Starts in the background at login and stays in the tray — no window.",
+    rowClose: "When closing the window", rowCloseDesc: "What the window's close button does.",
+    closeTray: "Tuck into tray (recommended)", closeQuit: "Quit OmniFusion", closeAsk: "Ask every time",
+    rowLang: "Language", rowLangDesc: "Language of the interface and the tray menu.",
+    groupKeys: "Keyboard shortcuts",
+    keySidebar: "Collapse / expand the sidebar", keySettings: "Open settings", keyPages: "Switch page", keyQuit: "Quit the app",
+    rowBase: "Gateway address", rowBaseDesc: "Chat, CLIs and other tools all connect here.",
+    rowBin: "ofd executable", rowBinDesc: "Leave empty to use the bundled gateway.",
+    rowConfig: "Config file", rowConfigDesc: "Optional. Empty = config.yaml from the install folder.",
+    rowToken: "Gateway token", rowTokenDesc: "Credential for pages and API — stored on this machine only.",
+    phBin: "Empty = bundled ofd.exe", phConfig: "Empty = config.yaml in the install folder", phKey: "Click the button to read from ofd",
+    rowProviderKeys: "Provider API keys", rowProviderKeysDesc: "Apply per provider; encrypted locally and never sent to any server.",
+    manageKeys: "Manage keys",
+    rowClient: "Point a CLI at OmniFusion", rowClientDesc: "Writes the gateway address and token into the CLI's standard config (original backed up). Restart that CLI afterwards.",
+    connect: "Connect", disconnect: "Disconnect", showToken: "Show token", hideToken: "Hide token",
+    connectBusy: "Writing…", connectOk: "Connected", connectFail: "Not completed",
     aboutDesc: "Aggregate the world's free LLMs behind one local endpoint. BYOK local-first, zero telemetry, keys never leave your machine.",
-    updateFound: "✨ New version {v} available — download page opened", updateNone: "✓ You are on the latest version", updateFail: "Update check failed: ",
-    detail: { managed: "Running (managed)", external: "Running (external)", stopped: "Stopped" },
+    checkUpdates: "Check for updates", aboutCopy: "Copy version info",
+    verDesktop: "Desktop", verGateway: "Gateway", verUnknown: "not running",
+    license: "Apache-2.0 · BYOK local-first · Zero telemetry",
+    updateChip: "New version {v}", updateFound: "Version {v} is available — download page opened.", updateNone: "You are on the latest version.",
+    updateCheckBusy: "Checking…", updateFail: "Update check failed: ",
+    msgSaved: "Saved", msgSaveFail: "Save failed: ", msgKeyOk: "Gateway token read", msgKeyFail: "Read failed: ",
+    msgStarting: "Starting gateway…", msgStarted: "Gateway started", msgStopped: "Gateway stopped", msgAlready: "Gateway is already running",
+    msgStartFail: "Start failed: ", msgStopFail: "Stop failed: ", msgProbeFail: "Probe failed: ",
     err: {
       spawn_failed: "Failed to spawn process",
       early_exit: "Gateway exited immediately (log tail attached): check the binary path and config file",
-      health_timeout: "Gateway started but not ready within 20s (first run may be slowed by antivirus scanning) — click Refresh",
-      not_managed: "Current instance is not managed by this app (started externally); stop it yourself",
+      health_timeout: "Gateway started but not ready within 20s (first run may be slowed by antivirus) — it will catch up",
+      not_managed: "This instance was not started by this app; stop it yourself",
       gateway_key_failed: "ofd gateway-key exited non-zero", gateway_key_empty: "ofd gateway-key output is empty",
+      client_connect_invalid: "Unknown client",
     },
-    msgSaved: "Settings saved", msgSaveFail: "Save failed: ", msgKeyOk: "Gateway key read", msgKeyFail: "Read failed: ",
-    msgStarting: "Starting…", msgStarted: "Gateway started", msgStopped: "Stopped", msgAlready: "Gateway already running",
-    msgStartFail: "Start failed: ", msgStopFail: "Stop failed: ", msgProbeFail: "Probe failed: ",
-    healthOk: " · /healthz OK",
   },
 };
-const $ = (id) => document.getElementById(id);
-let settings = { bin: "", config: "", base: "http://127.0.0.1:20130", key: "", lang: "auto" };
-let t = I18N.en;
 
-// ── Tab model（浏览器式：标签 = 已打开的页面；切换标签 = 导航子 webview）──
-let openTabs = [];
-let activePage = "";
+const $ = (id) => document.getElementById(id);
+let settings = { bin: "", config: "", base: "http://127.0.0.1:20130", key: "", lang: "auto", close_action: "tray" };
+let t = I18N.zh;
+let activePage = "chat";
+let gwState = { running: false, managed: false, detail: "stopped" };
+let gwStarting = false;
 
 function effLang() {
   if (settings.lang === "zh" || settings.lang === "en") return settings.lang;
   return (navigator.language || "en").toLowerCase().startsWith("zh") ? "zh" : "en";
 }
+// 瞬时消息：成功 4 秒后自动消失，错误留 12 秒，中性消息留到被替换。
+let msgTimer = 0;
 function setMsg(text, cls) {
-  const el = $("msg");
-  el.textContent = text || "";
-  el.className = "msg" + (cls ? " " + cls : "");
+  clearTimeout(msgTimer);
+  const el = $("tbMsg");
+  if (!text) { el.textContent = ""; el.hidden = true; return; }
+  el.hidden = false;
+  el.textContent = text;
+  el.className = "tb-msg" + (cls ? " " + cls : "");
+  if (cls === "ok") msgTimer = setTimeout(() => setMsg(""), 4000);
+  else if (cls === "err") msgTimer = setTimeout(() => setMsg(""), 12000);
 }
 function locErr(e) {
   const s = String(e);
@@ -562,9 +674,9 @@ function currentInputs() {
     base: $("inBase").value.trim() || "http://127.0.0.1:20130",
     key: $("inKey").value.trim(),
     lang: $("selLang").value,
-    // autostart 随整体保存一起落盘（Rust 侧 autostart_set 是权威写入口，
-    // 这里带上是为了 save_settings 整体替换时把这个键冲掉）。
-    autostart: $("chkAutostart").checked,
+    // Rust 侧 autostart_* 是权威写入口；这里带上是为了整体保存时不把这个键冲掉。
+    autostart: $("swAutostart").getAttribute("aria-checked") === "true",
+    close_action: $("selClose").value || "tray",
   };
 }
 function applySettings(s) {
@@ -573,40 +685,18 @@ function applySettings(s) {
   $("inConfig").value = settings.config;
   $("inBase").value = settings.base;
   $("inKey").value = settings.key;
+  $("selClose").value = ["tray", "quit", "ask"].includes(settings.close_action) ? settings.close_action : "tray";
 }
 
-// ── 标签页持久化（重启后恢复上次打开的标签） ──
-const TABS_KEY = "ofd-desktop-tabs";
-function saveTabs() {
-  try { localStorage.setItem(TABS_KEY, JSON.stringify({ open: openTabs, active: activePage })); } catch {}
-}
-function restoreTabs() {
-  try {
-    const s = JSON.parse(localStorage.getItem(TABS_KEY) || "{}");
-    if (Array.isArray(s.open)) openTabs = s.open.filter((p) => PAGES.includes(p));
-    if (PAGES.includes(s.active)) activePage = s.active;
-  } catch {}
-  if (!openTabs.length) { openTabs = ["chat"]; activePage = "chat"; }
-  if (!openTabs.includes(activePage)) activePage = openTabs[0];
-}
-
-// ── 侧边栏渲染（两段：导航页 + 系统页，全部统一为标签页入口）──
-// 侧栏与页签条每次激活都会整体重建。键盘用户刚按回车激活的那一项会连
-// 节点一起被换掉，浏览器随即把焦点丢给 <body>——所以重建前记下焦点在
-// 哪一项，重建后还给同一项。只对键盘焦点（:focus-visible）这么做，且仅
-// 当焦点真的在壳页面里（键盘在子 webview 里时不干预）。
+// ── 侧栏 ──
+// 侧栏每次激活都会整体重建。键盘用户刚按回车激活的那一项会连节点一起被
+// 换掉，浏览器随即把焦点丢给 <body>——所以重建前记下焦点在哪一项，重建
+// 后还给同一项。只对键盘焦点（:focus-visible）这么做，且仅当焦点真的在壳
+// 页面里（键盘在子 webview 里时不干预）。
 const focusedItemIn = (root, itemSel) => {
   const el = document.activeElement;
   const item = el && root.contains(el) ? el.closest(itemSel) : null;
   return item && document.hasFocus() && el.matches(":focus-visible") ? item : null;
-};
-// 装饰性图标（emoji）对读屏隐藏：按钮的名称就是旁边的文字。
-const icon = (cls, glyph) => {
-  const s = document.createElement("span");
-  s.className = cls;
-  s.setAttribute("aria-hidden", "true");
-  s.textContent = glyph;
-  return s;
 };
 function renderSidebar() {
   const nav = $("sideNav");
@@ -629,13 +719,13 @@ function renderSidebar() {
     const label = document.createElement("span");
     label.className = "nav-label";
     label.textContent = t.tabs[id];
-    b.append(icon("nav-ico", PAGE_ICON[id]), label);
-    b.onclick = () => openTab(id);
+    b.append(icon(PAGE_ICON[id]), label);
+    b.onclick = () => openPage(id);
     nodes.push(b);
   };
-  addSection(t.navMain);
+  addSection(t.navGateway);
   DASH_PAGES.forEach(addItem);
-  addSection(t.navSystem);
+  addSection(t.navApp);
   SHELL_PAGES.forEach(addItem);
   nav.replaceChildren(...nodes); // 一次原子替换，不经过 HTML 解析器
   if (refocus) {
@@ -643,78 +733,50 @@ function renderSidebar() {
     if (again) again.focus();
   }
 }
-// syncCollapseState 让收起按钮的名称与展开态跟侧栏一致（语言切换时也刷新）。
+// syncCollapseState 让收起按钮的名称与图标跟侧栏状态一致（语言切换时也刷新）。
 function syncCollapseState(collapsed) {
   const btn = $("sideCollapse");
   btn.setAttribute("aria-expanded", String(!collapsed));
   btn.setAttribute("aria-label", collapsed ? t.expandSidebar : t.collapseSidebar);
+  btn.title = "Ctrl+B";
+  btn.replaceChildren(icon(collapsed ? "chevronsRight" : "chevronsLeft"));
 }
 function setCollapsed(collapsed) {
   $("sidebar").classList.toggle("collapsed", collapsed);
-  $("sideCollapse").textContent = collapsed ? "»" : "«";
   syncCollapseState(collapsed);
   try { localStorage.setItem("ofd-desktop-sidebar", collapsed ? "1" : "0"); } catch {}
-  setTimeout(layoutDash, 170); // 折叠动画结束后重新对齐子 webview
+  setTimeout(layoutDash, 200); // 折叠动画结束后重新对齐子 webview
 }
 $("sideCollapse").onclick = () => setCollapsed(!$("sidebar").classList.contains("collapsed"));
 
-// ── 标签条渲染 ──
-function renderTabs() {
-  const strip = $("tabs");
-  const wasFocused = focusedItemIn(strip, ".tab");
-  // 关闭键若属于正被关掉的那一页，焦点落到（关闭后的）当前页的切换键上。
-  const want = wasFocused ? { page: wasFocused.dataset.page, close: document.activeElement.classList.contains("tab-close") } : null;
-  const nodes = openTabs.map((id) => {
-    const tab = document.createElement("div");
-    tab.className = "tab" + (id === activePage ? " is-active" : "");
-    tab.dataset.page = id;
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "tab-btn";
-    btn.title = t.tabs[id];
-    if (id === activePage) btn.setAttribute("aria-current", "page");
-    const label = document.createElement("span");
-    label.className = "tab-label";
-    label.textContent = t.tabs[id];
-    btn.append(icon("tab-ico", PAGE_ICON[id]), label);
-    btn.onclick = () => activateTab(id);
-    const close = document.createElement("button");
-    close.type = "button";
-    close.className = "tab-close";
-    close.setAttribute("aria-label", t.closeTab.replace("{t}", () => t.tabs[id]));
-    close.textContent = "✕";
-    close.onclick = () => closeTab(id);
-    tab.append(btn, close);
-    return tab;
-  });
-  strip.replaceChildren(...nodes); // 一次原子替换，不经过 HTML 解析器
-  const empty = $("emptyState");
-  empty.style.display = openTabs.length ? "none" : "grid";
-  $("newTab").style.display = openTabs.length ? "grid" : "none";
-  saveTabs();
-  if (want) {
-    const page = openTabs.includes(want.page) ? want.page : activePage;
-    const tab = page ? strip.querySelector('.tab[data-page="' + page + '"]') : null;
-    if (tab) (want.close && page === want.page ? tab.querySelector(".tab-close") : tab.querySelector(".tab-btn")).focus();
-  }
-  // 页签条放不下时，让当前页签滚进可视区（只滚页签条自己）。
-  const current = strip.querySelector(".tab.is-active");
-  if (current) current.scrollIntoView({ block: "nearest", inline: "nearest", container: "nearest" });
-}
-
-// ── 标签操作 ──
-function openTab(id) {
+// ── 页面切换 ──
+const PAGE_KEY = "ofd-desktop-page";
+function openPage(id) {
   if (!PAGES.includes(id)) return;
-  if (!openTabs.includes(id)) openTabs.push(id);
-  activateTab(id);
-}
-function activateTab(id) {
   activePage = id;
-  renderTabs(); renderSidebar(); loadFrame();
+  closeGwMenu();
+  // 重启回到上次看的仪表盘页；设置/关于不记（应用总是开在主视图上）。
+  try { localStorage.setItem(PAGE_KEY, isShellPage(id) ? "chat" : id); } catch {}
+  if (id === "settings") syncAutostartSwitch();
+  renderSidebar();
+  renderToolbar();
+  syncShellPages();
+  loadFrame();
+}
+// 「开机自启」还有第二个入口——托盘菜单的勾选项。每次打开设置页都从
+// Rust 取权威值，不让开关停留在过期状态。
+async function syncAutostartSwitch() {
+  try { $("swAutostart").setAttribute("aria-checked", String(await invoke("autostart_get"))); } catch { /* 保持现状 */ }
+}
+function renderToolbar() {
+  $("tbTitle").textContent = t.tabs[activePage] || "OmniFusion";
+  $("sideNav").setAttribute("aria-label", t.sideNavLabel);
+  $("setNav").setAttribute("aria-label", t.settingsSections);
+  syncCollapseState($("sidebar").classList.contains("collapsed"));
 }
 
 // syncShellPages 壳内页面（设置/关于）与子 webview 互斥显示：激活壳页面
-// 时隐藏 webview 并显示对应面板；切回 dashboard 页时反之。reuse overlayOpen
+// 时隐藏 webview 并显示对应面板；切回 dashboard 页时反之。复用 overlayOpen
 // 让 3s 状态轮询不会把 webview 重新显示出来盖住壳页面。
 function syncShellPages() {
   const shellActive = isShellPage(activePage);
@@ -724,34 +786,16 @@ function syncShellPages() {
   if (shellActive) {
     overlayOpen = true;
     applyDashVisible(false);
-    if (activePage === "settings") renderSettingsPanes();
+    if (activePage === "settings") $("setBody").scrollTop = 0;
     if (activePage === "about") renderAboutVersions();
   } else {
     overlayOpen = false;
     // 只有网关真的在跑才显示子 webview：网关未运行时显示它只会亮出
     // HTTP 缓存里的旧页面（看着活着、实际连不上——输入框"打不了字"
     // 的假象）。引导卡（gwDown）才是停机时的唯一真相。
-    applyDashVisible(gwRunning);
+    applyDashVisible(gwState.running);
   }
 }
-
-function closeTab(id) {
-  const i = openTabs.indexOf(id);
-  if (i < 0) return;
-  openTabs.splice(i, 1);
-  if (activePage === id) {
-    activePage = openTabs[Math.min(i, openTabs.length - 1)] || "";
-    renderTabs(); renderSidebar();
-    if (activePage) loadFrame(); else { syncShellPages(); hideDash(); }
-    syncShellPages();
-    return;
-  }
-  renderTabs(); renderSidebar();
-}
-$("newTab").onclick = () => {
-  const next = PAGES.find((p) => !openTabs.includes(p)) || PAGES[0];
-  openTab(next);
-};
 
 // ── dashboard 子 webview 驱动层（WebView2 跨源 iframe 不接收键盘输入的
 // 根治方案）。壳只做三件事：布局上报、按需导航（URL 变才导航）、随状态显隐。──
@@ -759,35 +803,81 @@ let dashReady = false;
 let lastFrameUrl = "";
 let dashCurrentUrl = "";
 let dashWasRunning = false;
-let gwRunning = false; // 最近一次状态轮询的网关运行态（创建 webview 后按它显隐，避免强制 show 闪屏）
 let overlayOpen = false;
-let dashShown = null; // 最后一次成功应用的子 webview 可见性（null = 尚未应用过）
+let dashShown = null;      // 最后一次成功应用的子 webview 可见性（null = 尚未应用过）
+let dashShownAt = -1e9;    // 最近一次「隐藏 → 重新显示」的时刻（performance.now 毫秒）
+// 窗口收在托盘里？初值 true：窗口是隐藏创建的，在 shell_ready 的返回值
+// 说「已经显示」之前不碰子 webview（Rust 的 ofd://tucked / ofd://revealed
+// 随后维护它）。
+let tucked = true;
+let dashPending = null;    // 收起期间被压下的可见性，唤起后补发
+// 子 webview 的「苏醒期」。实测（v0.1.44，每点一个全新实例）：控制器隐藏
+// 再显示之后，对它 MoveFocus 会让主线程停 1–4 秒；30–300ms 内调用则整条
+// IPC 永久失效、只能重启；约 12 秒之后才降到 10ms 以内（重显本身、重显后
+// 导航、重显后改布局都不受影响）。所以重显后 12 秒内一律不给它焦点——
+// 用户点一下页面即可输入；苏醒后若键盘焦点还在壳页面且当前是仪表盘页，
+// 再补一次。0 = 没有进行中的苏醒期（一直在显示，或上次重显已过 12 秒）。
+const DASH_WAKE_MS = 12000;
+let dashWakeTimer = 0;
+function dashAwake() { return performance.now() - dashShownAt >= DASH_WAKE_MS; }
+// setTucked 是 tucked 的唯一写入口：解除收起时补发被压下的显隐。
+function setTucked(v) {
+  tucked = v;
+  if (!v && dashPending !== null) {
+    const want = dashPending;
+    dashPending = null;
+    dashShown = null; // 强制重发：收起期间真实可见性可能已经变了
+    applyDashVisible(want);
+  }
+}
+function dashFocusIfAwake() {
+  // 收起中绝不调焦点：MoveFocus 会把看不见的主窗口激活成系统前台，抢走
+  // 用户正在用的窗口的键盘（导航后的补焦点定时器会在收起之后才到点）。
+  // Rust 侧 dash_focus 另有一道以真实窗口状态为准的闸。
+  if (tucked || !dashAwake() || overlayOpen || isShellPage(activePage)) return;
+  invoke("dash_focus").catch(() => {});
+}
+// 在子 webview 刚重新显示之后调用：记下苏醒起点，并预约苏醒后的那一次补焦点。
+function noteDashShown() {
+  dashShownAt = performance.now();
+  clearTimeout(dashWakeTimer);
+  dashWakeTimer = setTimeout(() => {
+    dashWakeTimer = 0;
+    // 焦点还在壳页面（用户没点进仪表盘、也没切去别的应用）才接过去
+    if (document.hasFocus()) dashFocusIfAwake();
+  }, DASH_WAKE_MS);
+}
 
 // applyDashVisible 是子 webview 显隐的唯一出口，且只在状态真正变化时下发：
 // wry 的 show() 每次都执行 ShowWindow(SW_SHOW)+SetIsVisible(true)，状态轮询
 // 每 3 秒无条件重发会反复扰动键盘焦点——这是「输入框打不了字」的根因。
+// 窗口收在托盘时不动子 webview（隐藏态操作子 webview 是死锁红线）。
 async function applyDashVisible(v) {
+  if (tucked) { dashPending = v; return; }
   if (dashShown === v) return;
+  const reShown = v && dashShown === false;
   try { await invoke("dash_visible", { visible: v }); dashShown = v; } catch { /* 尽力而为 */ }
+  if (reShown && dashShown === true) noteDashShown();
 }
 
 async function layoutDash() {
-  // 静默启动（--tray）期间窗口是隐藏的：隐藏态创建/改位子 webview 是
-  // 死锁红线区，且暗屏渲染无意义——唤起时 visibilitychange 会补建。
-  if (document.hidden) return;
+  // 窗口收在托盘/静默启动期间不建不挪子 webview：隐藏态建/改位子 webview
+  // 是死锁红线区，且暗屏渲染无意义——唤起时 Rust 发 ofd://revealed 再补。
+  // 注意 document.hidden 不可靠（窗口被藏起来时它并不翻成 hidden），以
+  // Rust 的事件为准，document.hidden 只作为启动早期的补充判断。
+  if (tucked || document.hidden) return;
   const r = $("frameWrap").getBoundingClientRect();
-  // 子 webview 是原生层（浮在壳 HTML 之上），所以高度按状态栏顶边夹紧：
-  // 任何取整/DPI 偏差都不会让它压住底部的「启动网关/停止」按钮。
-  const h = Math.min(r.height, $("statusbar").getBoundingClientRect().top - r.top);
-  if (r.width < 2 || h < 2) return;
-  const args = { x: r.left, y: r.top, w: r.width, h };
+  if (r.width < 2 || r.height < 2) return;
+  const args = { x: r.left, y: r.top, w: r.width, h: r.height };
   try {
     if (!dashReady) {
-      await invoke("dash_create", { url: lastFrameUrl || "http://127.0.0.1:20130/", ...args });
+      // 以此刻应有的可见性创建（Rust 侧照此建）。不要「创建后再补一次
+      // 显隐」：静默启动唤起时那一补是「创建完马上显示」，实测会让壳的
+      // 整条 IPC 永久失效；而网关未运行时不显示，免得闪出空白页。
+      const show = gwState.running && !overlayOpen;
+      await invoke("dash_create", { url: lastFrameUrl || "http://127.0.0.1:20130/", ...args, show });
       dashReady = true;
-      // 按最近已知的网关状态显隐：强制 show 会在网关未运行时闪出空白页
-      // 并抢走键盘焦点（真正的状态由 3s 轮询持续校正）。
-      await syncDashVisibility(gwRunning);
+      dashShown = show; // 与真实状态一致；之后的变化仍由状态轮询下发
     } else {
       await invoke("dash_layout", args);
     }
@@ -811,26 +901,24 @@ function scheduleLayout() {
 }
 function navigateDashIfNeeded() {
   if (!dashReady || !lastFrameUrl || lastFrameUrl === dashCurrentUrl) return;
-  if (!gwRunning) return; // 网关未运行不导航：加载的只会是缓存里的死页面
+  if (!gwState.running) return; // 网关未运行不导航：加载的只会是缓存里的死页面
   dashCurrentUrl = lastFrameUrl;
   invoke("dash_navigate", { url: lastFrameUrl }).catch(() => { dashCurrentUrl = ""; });
   // 导航（页面重载）会吃掉键盘焦点：页面加载后补两次焦点（dash_focus 是
-  // 同步命令，在主线程执行 MoveFocus——与显示路径同一已验证机制）。
-  setTimeout(() => { invoke("dash_focus").catch(() => {}); }, 1200);
-  setTimeout(() => { invoke("dash_focus").catch(() => {}); }, 3000);
+  // 同步命令，在主线程执行 MoveFocus）。子 webview 刚重新显示时跳过——
+  // 那是它的苏醒期，见 noteDashShown。
+  setTimeout(dashFocusIfAwake, 1200);
+  setTimeout(dashFocusIfAwake, 3000);
 }
-// 浮层（菜单/弹窗）打开期间隐藏子 webview；轮询也尊重该状态。
+// 浮层（对话框/菜单）打开期间隐藏子 webview；轮询也尊重该状态。
 async function hideDash() { overlayOpen = true; await applyDashVisible(false); }
-async function showDash() { overlayOpen = false; await applyDashVisible(true); }
 async function syncDashVisibility(running) {
   if (overlayOpen) return;
   await applyDashVisible(running);
 }
 
 function loadFrame() {
-  if (!activePage) { syncShellPages(); hideDash(); return; }
-  if (isShellPage(activePage)) { syncShellPages(); return; } // 壳内页面不导航 webview
-  syncShellPages(); // 从壳页面切回 dashboard 页：恢复 webview
+  if (isShellPage(activePage)) return; // 壳内页面不导航 webview
   const base = $("inBase").value.trim() || "http://127.0.0.1:20130";
   const key = encodeURIComponent($("inKey").value.trim());
   const lang = `&lang=${effLang()}&embed=1`;
@@ -838,28 +926,41 @@ function loadFrame() {
   navigateDashIfNeeded();
 }
 
-// ── 状态轮询 ──
+// ── 网关状态 ──
+function renderGwState() {
+  const { running, managed } = gwState;
+  const pill = $("gwPill");
+  const menuOpen = !$("gwMenu").hidden;
+  pill.classList.toggle("is-start", !running);
+  pill.disabled = gwStarting;
+  pill.setAttribute("aria-haspopup", running ? "menu" : "false");
+  pill.setAttribute("aria-expanded", running ? String(menuOpen) : "false");
+  $("gwPillDot").hidden = !running;
+  $("gwPillDot").className = "dot" + (running ? " on" : "");
+  $("gwPillText").textContent = running ? t.gwRunning : (gwStarting ? t.msgStarting : t.start);
+  pill.title = running ? (managed ? t.gwManagedHint : t.gwExternalHint) : "";
+  $("gwChipDot").className = "dot" + (running ? " on" : "");
+  $("gwChipText").textContent = running ? t.gwRunning : t.gwStopped;
+  $("miStop").disabled = !managed;
+  $("miStop").title = managed ? "" : t.err.not_managed;
+  $("gwDown").classList.toggle("show", !running);
+  $("btnStartBig").disabled = gwStarting;
+  if (!running) $("gwDownErr").classList.remove("show");
+}
+
 async function refresh() {
   const { base } = currentInputs();
   try {
     const s = await invoke("gateway_status", { base });
-    const badge = $("statusBadge");
-    badge.textContent = t.detail[s.detail] || s.detail;
-    badge.className = "badge " + (s.running ? (s.managed ? "mgd" : "on") : "off");
-    $("btnStop").disabled = !s.managed;
-    $("btnStart").disabled = s.running;
-    $("gwDown").style.display = s.running ? "none" : "grid";
-    $("btnStartBig").disabled = s.running;
-    // 状态栏
-    $("sbDot").className = "sb-dot " + (s.running ? "on" : "");
-    $("sbText").textContent = t.detail[s.detail] || s.detail;
-    try { $("sbBase").textContent = new URL(base).host; } catch { $("sbBase").textContent = base; }
+    // 冷启动竞态：首查可能赶在 Tauri IPC 就绪之前（报 command not
+    // found），下个轮询周期自愈——按"检测中"展示，不当错误吓人。
+    gwState = s;
+    renderGwState();
     await syncDashVisibility(s.running);
-    if (gwRunning !== s.running) {
+    if (gwState.running !== dashWasRunning) {
       // 网关状态变了：让托盘菜单标签跟随（同步命令=主线程重建，安全）。
       invoke("tray_gateway", { up: s.running }).catch(() => {});
     }
-    gwRunning = s.running; // 必须先于下面的导航判断（navigate 的门用它）
     if (s.running) {
       if (!dashWasRunning) {
         // 停→起：强制重导航。长时间隐藏的子 webview 会被 WebView2 挂起，
@@ -874,39 +975,128 @@ async function refresh() {
       }
     }
     dashWasRunning = s.running;
-    if (s.running) loadUpdateBadge(base);
+    if (s.running) loadUpdateBadge();
   } catch (e) {
-    // 冷启动竞态：首查可能赶在 Tauri IPC 就绪之前（报 command not
-    // found），下个轮询周期自愈——按"检测中"展示，不当错误吓人。
-    if (String(e).includes("command not found")) {
-      $("statusBadge").textContent = t.detecting;
-      $("statusBadge").className = "badge off";
-      $("sbText").textContent = t.detecting;
-      return;
-    }
-    $("statusBadge").textContent = t.msgProbeFail + e;
-    $("statusBadge").className = "badge off";
-    $("sbDot").className = "sb-dot warn";
-    $("sbText").textContent = t.msgProbeFail + e;
+    if (String(e).includes("command not found")) { $("gwChipText").textContent = t.detecting; return; }
+    $("gwChipDot").className = "dot";
+    $("gwChipText").textContent = t.msgProbeFail + e;
   }
 }
 
-// loadUpdateBadge 经 Rust 代理命令拉更新快照（壳与网关跨源，JS 不直 fetch）。
-let updateTicker = 0;
-function loadUpdateBadge(base) {
-  if (updateTicker) return;
-  updateTicker = setInterval(async () => {
-    try {
-      const u = await invoke("check_updates", { base });
-      if (u && u.update_available) {
-        const el = $("updateBadge");
-        el.href = u.release_url || "https://atomgit.com/hongfu/omnifusion/releases";
-        el.textContent = "✨ " + (u.latest || "") + " ↗";
-        el.style.display = "";
-        clearInterval(updateTicker); updateTicker = 0;
-      }
-    } catch { /* 静默 */ }
-  }, 40000);
+async function startGw() {
+  if (gwStarting || gwState.running) return;
+  const { bin, config, base } = currentInputs();
+  gwStarting = true;
+  renderGwState();
+  setMsg(t.msgStarting);
+  try {
+    const r = await invoke("gateway_start", { bin, config, base });
+    $("gwDownErr").classList.remove("show");
+    if (r === "already-running") setMsg(t.msgAlready, "ok");
+    else if (r.startsWith("started")) setMsg(t.msgStarted, "ok");
+    else setMsg(r, "ok");
+  } catch (e) {
+    const text = t.msgStartFail + locErr(e);
+    setMsg(text, "err");
+    // 停机引导卡就在眼前：把失败原因直接写在卡上，不用去工具栏找。
+    $("gwDownErr").textContent = text;
+    $("gwDownErr").classList.add("show");
+  }
+  gwStarting = false;
+  refresh();
+}
+
+// ── 网关菜单（工具栏状态胶囊）──
+function setGwMenu(open) {
+  const menu = $("gwMenu");
+  if (open === !menu.hidden) return;
+  menu.hidden = !open;
+  $("gwPill").setAttribute("aria-expanded", String(open));
+  if (open) $("miStop").disabled ? $("miReload").focus() : $("miStop").focus();
+}
+function closeGwMenu(refocus) {
+  const wasOpen = !$("gwMenu").hidden;
+  setGwMenu(false);
+  if (wasOpen && refocus) $("gwPill").focus();
+}
+$("gwPill").onclick = () => {
+  if (!gwState.running) { startGw(); return; }
+  setGwMenu($("gwMenu").hidden);
+};
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".gw-wrap")) closeGwMenu(false); });
+$("gwMenu").addEventListener("keydown", (e) => {
+  const items = [...$("gwMenu").querySelectorAll("button:not(:disabled)")];
+  const i = items.indexOf(document.activeElement);
+  if (e.key === "Escape") { e.preventDefault(); closeGwMenu(true); return; }
+  if (e.key === "Tab") { closeGwMenu(false); return; }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const step = e.key === "ArrowDown" ? 1 : -1;
+    items[(i + step + items.length) % items.length].focus();
+  }
+});
+$("miStop").onclick = () => { closeGwMenu(true); requestStop(); };
+$("miReload").onclick = () => { closeGwMenu(true); reloadDash(); };
+$("miCopy").onclick = async () => {
+  closeGwMenu(true);
+  const { base } = currentInputs();
+  try { await navigator.clipboard.writeText(base); setMsg(t.copied, "ok"); } catch (e) { setMsg(t.copyFail + e, "err"); }
+};
+$("miSettings").onclick = () => { closeGwMenu(false); setSettingsCat("gateway"); openPage("settings"); };
+$("gwChip").onclick = () => { setSettingsCat("gateway"); openPage("settings"); };
+
+// 刷新：状态轮询 + 强制重载内嵌页（长时间隐藏的 webview 被挂起后导航
+// 可能被吞成白屏——这里是用户手里的自愈手段）。
+function reloadDash() {
+  if (gwState.running) { dashCurrentUrl = ""; navigateDashIfNeeded(); }
+  refresh();
+}
+
+// ── 对话框 ──
+// askSheet：macOS 提示框范式的模态询问。返回点中的按钮的 value；Esc/背景
+// 关闭算 "cancel"。内容页是原生子 webview（浮在壳 HTML 之上），所以
+// 仪表盘页上要先把它藏起来，问完再恢复。
+function askSheet({ title, text, actions }) {
+  if ($("sheet").open) return Promise.resolve("cancel");
+  return new Promise((resolve) => {
+    const dlg = $("sheet");
+    const opener = document.activeElement;
+    $("sheetTitle").textContent = title;
+    $("sheetText").textContent = text;
+    const box = $("sheetActions");
+    box.replaceChildren(...actions.map((a) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn" + (a.kind ? " " + a.kind : "");
+      b.textContent = a.label;
+      b.onclick = () => dlg.close(a.value);
+      return b;
+    }));
+    dlg.addEventListener("close", function onClose() {
+      dlg.removeEventListener("close", onClose);
+      syncShellPages();
+      if (opener && opener.isConnected && opener.focus) opener.focus();
+      resolve(dlg.returnValue || "cancel");
+    });
+    if (!isShellPage(activePage)) hideDash();
+    dlg.returnValue = "";
+    dlg.showModal();
+    box.firstElementChild.focus();
+  });
+}
+async function requestStop() {
+  // 外部启动的网关不归本应用管：直接说明，不让用户确认一个做不到的动作。
+  if (!gwState.managed) { openPage("settings"); setSettingsCat("gateway"); setMsg(t.err.not_managed, "err"); return; }
+  const r = await askSheet({
+    title: t.stopTitle, text: t.stopText,
+    actions: [{ value: "cancel", label: t.cancel }, { value: "stop", label: t.stop, kind: "danger" }],
+  });
+  if (r !== "stop") return;
+  try {
+    const out = await invoke("gateway_stop");
+    setMsg(out.startsWith("stopped") ? t.msgStopped : out, "ok");
+  } catch (e) { setMsg(t.msgStopFail + locErr(e), "err"); }
+  refresh();
 }
 
 // ── 文案应用 ──
@@ -914,103 +1104,39 @@ function applyLang() {
   t = I18N[effLang()];
   document.documentElement.lang = effLang() === "zh" ? "zh-CN" : "en";
   $("selLang").value = settings.lang || "auto";
-  $("btnRefresh").textContent = t.refresh;
-  $("btnStart").textContent = t.start;
-  $("btnStop").textContent = t.stop;
-  $("btnStartBig").textContent = t.start;          // 内容区大按钮（同一动作）
+  for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t[el.dataset.i18n] ?? el.textContent;
+  for (const el of document.querySelectorAll("[data-i18n-ph]")) el.placeholder = t[el.dataset.i18nPh] || "";
+  $("btnEye").setAttribute("aria-label", $("inKey").type === "password" ? t.showToken : t.hideToken);
+  $("btnEye").title = $("btnEye").getAttribute("aria-label");
+  // 「关闭窗口时」下拉：选项顺序 = 推荐在前。
+  const sel = $("selClose");
+  sel.replaceChildren(
+    new Option(t.closeTray, "tray"),
+    new Option(t.closeQuit, "quit"),
+    new Option(t.closeAsk, "ask"),
+  );
+  sel.value = ["tray", "quit", "ask"].includes(settings.close_action) ? settings.close_action : "tray";
   $("gwDownTitle").textContent = t.gwDownTitle;
   $("gwDownSub").textContent = t.gwDownSub;
-  $("btnSave").textContent = t.save;
-  $("btnKey").textContent = t.readKey;
-  $("lblBin").textContent = t.lblBin;
-  $("lblConfig").textContent = t.lblConfig;
-  $("lblBase").textContent = t.lblBase;
-  $("lblKey").textContent = t.lblKey;
-  $("lblProvider").textContent = t.lblProvider;
-  $("btnKeyAdd").textContent = t.btnKeyAdd;
-  $("btnSignup").textContent = t.btnSignup;
-  $("btnSignup").title = t.signupHint;
-  $("keyAddHint").textContent = t.keyAddHint;
-  $("lblClient").textContent = t.lblClient;
-  $("btnConnect").textContent = t.btnConnect;
-  $("connectHint").textContent = t.connectHint;
-  $("inBin").placeholder = t.phBin;
-  $("inConfig").placeholder = t.phConfig;
-  $("inKey").placeholder = t.phKey;
-  $("aboutCheck").textContent = t.miUpdate;
-  $("settingsTitle").textContent = t.miSettings;
-  $("settingsSub").textContent = t.settingsSub;
-  $("cardGateway").textContent = t.cardGateway;
-  $("cardToken").textContent = t.cardToken;
-  $("cardTokenHint").textContent = t.cardTokenHint;
-  $("cardKeys").textContent = t.cardKeys;
-  $("cardKeysHint").textContent = t.cardKeysHint;
-  $("cardClients").textContent = t.cardClients;
-  $("cardClientsHint").textContent = t.cardClientsHint;
-  $("aboutCopy").textContent = t.aboutCopy;
-  $("aboutDesc").textContent = t.aboutDesc;
-  $("newTab").title = t.newTab;
-  // 无障碍名称随语言切换（侧栏导航、页签条、图标按钮、语言菜单、设置分区）。
-  $("sideNav").setAttribute("aria-label", t.sideNavLabel);
-  $("tabs").setAttribute("aria-label", t.openPages);
-  $("selLang").setAttribute("aria-label", t.langLabel);
-  $("newTab").setAttribute("aria-label", t.newTab);
-  document.querySelector(".modal-tabs").setAttribute("aria-label", t.settingsTabs);
-  syncCollapseState($("sidebar").classList.contains("collapsed"));
-  $("emptyTitle").textContent = t.emptyTitle;
-  $("emptyDesc").textContent = t.emptyDesc;
-  document.querySelector('[data-tab="gateway"]').textContent = t.tabGateway;
-  document.querySelector('[data-tab="keys"]').textContent = t.tabKeys;
-  document.querySelector('[data-tab="clients"]').textContent = t.tabClients;
-  document.querySelector('[data-tab="general"]').textContent = t.tabGeneral;
-  $("cardGeneral").textContent = t.cardGeneral;
-  $("cardGeneralHint").textContent = t.cardGeneralHint;
-  $("lblAutostart").textContent = t.lblAutostart;
-  $("autostartHint").textContent = t.autostartHint;
-  renderTabs(); renderSidebar();
+  $("setBody").scrollTop = 0;
+  if (lastUpdate) showUpdateChip(lastUpdate);
+  renderSidebar();
+  renderToolbar();
+  renderGwState();
 }
 
-// ── 设置页内标签（网关/密钥/客户端） + 关于页 ──
-// 设置与关于是壳内页签（由侧边栏 openTab 打开），不再是浮层弹窗。
-// 内部分区是 WAI-ARIA tabs：焦点落在哪个标签就选中哪个（方向键即切换）。
-// 方向键的漫游焦点优先交给原生 focusgroup（Chromium 150+）；没有原生
-// 支持时用 roving tabindex 兜底——两种情况下方向键都只由一处处理。
-const settingsTabs = () => [...document.querySelectorAll(".mtab")];
-const nativeFocusgroup = Object.hasOwn(HTMLElement.prototype, "focusGroup");
-function setSettingsTab(name) {
-  settingsTabs().forEach((x) => {
-    const on = x.dataset.tab === name;
-    x.setAttribute("aria-selected", String(on));
-    if (!nativeFocusgroup) x.tabIndex = on ? 0 : -1;
-    x.toggleAttribute("focusgroupstart", on);
+// ── 设置：分类切换 ──
+function setSettingsCat(name) {
+  document.querySelectorAll(".set-cat").forEach((b) => {
+    const on = b.dataset.cat === name;
+    b.classList.toggle("is-active", on);
+    if (on) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
   });
-  document.querySelectorAll(".mpanel").forEach((p) => {
-    const on = p.id === "tab-" + name;
-    p.classList.toggle("is-active", on);
-    p.hidden = !on;
-  });
+  document.querySelectorAll(".set-pane").forEach((p) => p.classList.toggle("is-active", p.id === "pane-" + name));
 }
-settingsTabs().forEach((tab) => {
-  tab.onclick = () => setSettingsTab(tab.dataset.tab);
-  tab.addEventListener("focus", () => { if (tab.getAttribute("aria-selected") !== "true") setSettingsTab(tab.dataset.tab); });
-  if (!nativeFocusgroup) {
-    tab.addEventListener("keydown", (e) => {
-      const tabs = settingsTabs();
-      const i = tabs.indexOf(tab);
-      const to = e.key === "ArrowRight" ? (i + 1) % tabs.length
-        : e.key === "ArrowLeft" ? (i + tabs.length - 1) % tabs.length
-        : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : -1;
-      if (to < 0) return;
-      e.preventDefault();
-      tabs[to].focus(); // focus → 选中
-    });
-  }
-});
-if (!nativeFocusgroup) setSettingsTab("gateway"); // 初始 roving tabindex
-function renderSettingsPanes() { /* 面板显隐由 CSS class 驱动，无需重绘 */ }
+document.querySelectorAll(".set-cat").forEach((b) => { b.onclick = () => setSettingsCat(b.dataset.cat); });
 
-// renderAboutVersions 拉真实版本填「关于」页：桌面端版本来自 Rust
-// （Tauri 打包元数据），网关版本由捆绑 ofd --version 实时读取。
+// ── 关于 ──
 // verChip 用 DOM API 组装版本胶囊（文本走 textContent，不经 HTML 解析器）。
 function verChip(label, value, pending) {
   const chip = document.createElement("span");
@@ -1038,50 +1164,66 @@ async function renderAboutVersions() {
     ...(info && info.os ? [verChip(info.os + "/" + (info.arch || ""))] : []),
   );
 }
+function setAboutResult(text, cls) {
+  const el = $("aboutResult");
+  el.textContent = text || "";
+  el.className = "about-result" + (cls ? " " + cls : "");
+}
+// 更新检查：经 Rust 代理命令拉更新快照（壳与网关跨源，JS 不直 fetch）。
+async function checkUpdate(announce) {
+  if (announce) setAboutResult(t.updateCheckBusy);
+  const { base } = currentInputs();
+  try {
+    const u = await invoke("check_updates", { base });
+    if (u && u.update_available) {
+      showUpdateChip(u);
+      if (announce) {
+        setAboutResult(t.updateFound.replace("{v}", u.latest || ""), "ok");
+        invoke("open_signup", { url: u.release_url || "https://atomgit.com/hongfu/omnifusion/releases" }).catch(() => {});
+      }
+    } else if (announce) {
+      setAboutResult(t.updateNone, "ok");
+    }
+  } catch (e) {
+    if (announce) setAboutResult(t.updateFail + e, "err");
+  }
+}
+let lastUpdate = null;
+function showUpdateChip(u) {
+  lastUpdate = u;
+  const b = $("updateBadge");
+  b.replaceChildren(icon("up"), Object.assign(document.createElement("span"), { textContent: t.updateChip.replace("{v}", u.latest || "") }));
+  b.title = u.release_url || "";
+  b.classList.add("has");
+}
+$("updateBadge").onclick = () => {
+  invoke("open_signup", { url: $("updateBadge").title || "https://atomgit.com/hongfu/omnifusion/releases" }).catch(() => {});
+};
+let updateTimer = 0;
+function loadUpdateBadge() {
+  // 网关侧的更新快照自己有缓存；这里首查一次、之后每 30 分钟一次
+  //（v0.1.43 及之前是每 40 秒无限轮询）。
+  if (updateTimer) return;
+  checkUpdate(false);
+  updateTimer = setInterval(() => checkUpdate(false), 30 * 60 * 1000);
+}
+$("aboutCheck").onclick = () => checkUpdate(true);
 $("aboutCopy").onclick = async () => {
   try {
     const info = await invoke("app_info");
     const line = `OmniFusion Desktop v${(info && info.desktop) || "?"} / gateway ${(info && info.gateway) || "not running"} / ${(info && info.os) || ""}-${(info && info.arch) || ""}`;
     await navigator.clipboard.writeText(line);
-    setMsg(t.aboutCopied, "ok");
-  } catch (e) { setMsg(String(e), "err"); }
-};
-$("aboutCheck").onclick = async () => {
-  const { base } = currentInputs();
-  try {
-    const u = await invoke("check_updates", { base });
-    if (u && u.update_available) {
-      setMsg(t.updateFound.replace("{v}", u.latest || ""), "ok");
-      await invoke("open_signup", { url: u.release_url || "https://atomgit.com/hongfu/omnifusion/releases" });
-    } else {
-      setMsg(t.updateNone, "ok");
-    }
-  } catch (e) { setMsg(t.updateFail + e, "err"); }
+    setAboutResult(t.copied, "ok");
+  } catch (e) { setAboutResult(String(e), "err"); }
 };
 
-// ── 空态建议 chips ──
-function renderEmptyChips() {
-  const chip = (id) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "chip";
-    b.append(icon("", PAGE_ICON[id]), " " + t.tabs[id]);
-    b.onclick = () => openTab(id);
-    return b;
-  };
-  $("emptyChips").replaceChildren(...["chat", "keys", "providers"].map(chip));
+// ── 设置项接线 ──
+async function persist() {
+  await invoke("save_settings", { settings: currentInputs() });
+  setMsg(t.msgSaved, "ok");
 }
-
-// ── 按钮接线 ──
-// 刷新：状态轮询 + 强制重载内嵌页（长时间隐藏的 webview 被挂起后导航
-// 可能被吞成白屏——这里是用户手里的自愈手段）。
-$("btnRefresh").onclick = () => {
-  if (gwRunning) { dashCurrentUrl = ""; navigateDashIfNeeded(); }
-  refresh();
-};
 $("btnSave").onclick = async () => {
-  try { await invoke("save_settings", { settings: currentInputs() }); setMsg(t.msgSaved, "ok"); }
-  catch (e) { setMsg(t.msgSaveFail + e, "err"); }
+  try { await persist(); } catch (e) { setMsg(t.msgSaveFail + e, "err"); }
 };
 $("btnKey").onclick = async () => {
   const { bin } = currentInputs();
@@ -1092,129 +1234,33 @@ $("btnKey").onclick = async () => {
     loadFrame();
   } catch (e) { setMsg(t.msgKeyFail + locErr(e), "err"); }
 };
-$("btnKeyAdd").onclick = async () => {
-  const { bin, config } = currentInputs();
-  try { await invoke("key_add", { bin, config, provider: $("selProvider").value }); setMsg(t.msgKeyAddOk, "ok"); }
-  catch (e) { setMsg(t.msgKeyAddFail + locErr(e), "err"); }
+$("btnOpenKeys").onclick = () => openPage("keys");
+// 令牌默认掩码：截图、投屏、肩窥都看不到；要看时点一下眼睛。
+$("btnEye").onclick = () => {
+  const show = $("inKey").type === "password";
+  $("inKey").type = show ? "text" : "password";
+  const b = $("btnEye");
+  b.setAttribute("aria-pressed", String(show));
+  b.setAttribute("aria-label", show ? t.hideToken : t.showToken);
+  b.title = show ? t.hideToken : t.showToken;
+  b.replaceChildren(icon(show ? "eyeOff" : "eye"));
 };
-// 一键申请密钥：静态映射内嵌（不经网关 API——壳是 tauri.localhost 源，
-// 跨源 fetch 会被 CORS 拦死；且申请第一个 key 时网关可能还没启动）。
-const SIGNUP = {
-  anthropic: "https://console.anthropic.com/settings/keys",
-  ark: "https://console.volcengine.com/ark",
-  cerebras: "https://cloud.cerebras.ai",
-  chutes: "https://chutes.ai",
-  cloudflare: "https://dash.cloudflare.com",
-  cohere: "https://dashboard.cohere.com/api-keys",
-  deepseek: "https://platform.deepseek.com/api_keys",
-  gemini: "https://aistudio.google.com/app/apikey",
-  groq: "https://console.groq.com/keys",
-  huggingface: "https://huggingface.co/settings/tokens",
-  hunyuan: "https://console.cloud.tencent.com/hunyuan/api-key",
-  kilo: "https://kilocode.org",
-  mimo: "https://mimo.mi.com",
-  mistral: "https://console.mistral.ai/api-keys",
-  modelscope: "https://modelscope.cn/my/tokens",
-  nvidia: "https://build.nvidia.com",
-  openrouter: "https://openrouter.ai/keys",
-  qianfan: "https://console.bce.baidu.com/qianfan",
-  qwen: "https://bailian.console.aliyun.com",
-  sambanova: "https://cloud.sambanova.ai",
-  siliconflow: "https://cloud.siliconflow.cn/account/ak",
-  spark: "https://console.xfyun.cn",
-  together: "https://api.together.ai/settings/api-keys",
-  zhipu: "https://open.bigmodel.cn/usercenter/apikeys",
-};
-// 动态填充设置-密钥下拉（网关 keys API=注册表正本，38 家自动跟上——
-// 每周扫描新增厂商不再漏；网关未起时 fallback 到 SIGNUP 键集）。
-async function refreshProviderSelect() {
-  const sel = $("selProvider");
-  const prev = sel.value;
-  let entries = [];
+// 开机自启：Rust 侧写 Run 键并持久化旗标、同步托盘勾选；失败时把开关弹回原态。
+$("swAutostart").onclick = async () => {
+  const sw = $("swAutostart");
+  const next = sw.getAttribute("aria-checked") !== "true";
+  sw.setAttribute("aria-checked", String(next));
   try {
-    const { bin, base } = currentInputs();
-    const body = await invoke("keys_meta", { bin, base });
-    entries = (body.keys || []).map(k => ({ id: k.provider, signup: k.signup_url || SIGNUP[k.provider] || "" }));
-  } catch { /* 网关未起：走静态骨架 */ }
-  if (!entries.length) entries = Object.keys(SIGNUP).map(id => ({ id, signup: SIGNUP[id] }));
-  entries.sort((a, b) => a.id.localeCompare(b.id));
-  sel.replaceChildren(...entries.map(e => new Option(e.id + (e.signup ? "" : "（本地/免密钥）"), e.id)));
-  if (prev && entries.some(e => e.id === prev)) sel.value = prev;
-}
-$("btnSignup").onclick = async () => {
-  const url = SIGNUP[$("selProvider").value];
-  if (!url) { setMsg(t.msgSignupFail + $("selProvider").value, "err"); return; }
-  try { await invoke("open_signup", { url }); } catch (e) { setMsg(t.msgSignupFail + locErr(e), "err"); }
-};
-$("btnConnect").onclick = async () => {
-  const { bin, config } = currentInputs();
-  try { await invoke("client_connect", { bin, config, cli: $("selClient").value }); setMsg(t.msgConnectOk, "ok"); }
-  catch (e) { setMsg(t.msgConnectFail + locErr(e), "err"); }
-};
-// 开机自启（通用设置）：Rust 侧写 Run 键并持久化旗标、同步托盘勾选；
-// 失败时把勾选框弹回原态。
-$("chkAutostart").onchange = async () => {
-  const enable = $("chkAutostart").checked;
-  try {
-    const now = await invoke("autostart_set", { enable });
-    $("chkAutostart").checked = now;
-    setMsg(t.msgSaved, "ok");
+    const now = await invoke("autostart_set", { enable: next });
+    sw.setAttribute("aria-checked", String(now));
+    try { await persist(); } catch {}
   } catch (e) {
-    $("chkAutostart").checked = !enable;
+    sw.setAttribute("aria-checked", String(!next));
     setMsg(t.msgSaveFail + locErr(e), "err");
   }
 };
-async function startGw() {
-  const { bin, config, base } = currentInputs();
-  $("btnStart").disabled = true;
-  $("btnStartBig").disabled = true;
-  setMsg(t.msgStarting);
-  try {
-    const r = await invoke("gateway_start", { bin, config, base });
-    if (r === "already-running") setMsg(t.msgAlready, "ok");
-    else if (r.startsWith("started")) setMsg(t.msgStarted + r.slice("started".length), "ok");
-    else setMsg(r, "ok");
-  } catch (e) { setMsg(t.msgStartFail + locErr(e), "err"); }
-  refresh();
-}
-$("btnStart").onclick = startGw;
-$("btnStartBig").onclick = startGw;
-
-// 托盘菜单动作（Rust 侧 emit "ofd://tray"）：复用壳内既有逻辑（带
-// settings 的启停与更新检查），不在 Rust 重复实现第二份。
-async function checkUpdateFromTray() {
-  const { base } = currentInputs();
-  try {
-    const u = await invoke("check_updates", { base });
-    if (u && u.update_available) {
-      invoke("open_signup", { url: u.release_url || "https://atomgit.com/hongfu/omnifusion/releases" });
-      setMsg(t.updateFound.replace("{v}", u.latest || ""), "ok");
-    } else {
-      setMsg(t.updateNone, "ok");
-    }
-  } catch (e) { setMsg(t.updateFail + locErr(e), "err"); }
-}
-try {
-  window.__TAURI__.event.listen("ofd://tray", (e) => {
-    const action = e.payload;
-    if (action === "open-chat") { openTab("chat"); return; }
-    if (action === "open-about") { openTab("about"); return; }
-    if (action === "gateway-toggle") { if (gwRunning) $("btnStop").click(); else if (!$("btnStart").disabled) startGw(); return; }
-    if (action === "check-update") checkUpdateFromTray();
-  });
-  // 窗口激活（Rust 发的 ofd://activ）：延时把键盘焦点交给子 webview。
-  // 延时是关键——让命令落在事件泵的正常派发点，而不是激活通知的重入点。
-  window.__TAURI__.event.listen("ofd://activ", () => {
-    if (overlayOpen || !activePage || isShellPage(activePage)) return;
-    setTimeout(() => { invoke("dash_focus").catch(() => {}); }, 30);
-  });
-} catch { /* 事件 API 缺席时静默（老壳） */ }
-$("btnStop").onclick = async () => {
-  try {
-    const r = await invoke("gateway_stop");
-    setMsg(r.startsWith("stopped") ? t.msgStopped + r.slice("stopped".length) : r, "ok");
-  } catch (e) { setMsg(t.msgStopFail + locErr(e), "err"); }
-  refresh();
+$("selClose").onchange = async () => {
+  try { await persist(); } catch (e) { setMsg(t.msgSaveFail + e, "err"); }
 };
 $("selLang").onchange = async () => {
   settings.lang = $("selLang").value;
@@ -1226,20 +1272,78 @@ $("selLang").onchange = async () => {
   loadFrame();
   refresh();
 };
+// 客户端接入：应用内执行 ofd connect/disconnect，结果直接显示在下面。
+async function runConnect(disconnect) {
+  const { bin, config } = currentInputs();
+  const out = $("connectOut");
+  $("btnConnect").disabled = true;
+  $("btnDisconnect").disabled = true;
+  out.className = "result show";
+  out.textContent = t.connectBusy;
+  try {
+    const r = await invoke("client_connect", { bin, config, cli: $("selClient").value, disconnect });
+    out.textContent = r.output || "";
+    out.className = "result show" + (r.ok ? "" : " err");
+    setMsg(r.ok ? t.connectOk : t.connectFail, r.ok ? "ok" : "err");
+  } catch (e) {
+    out.textContent = locErr(e);
+    out.className = "result show err";
+    setMsg(t.connectFail + " " + locErr(e), "err");
+  }
+  $("btnConnect").disabled = false;
+  $("btnDisconnect").disabled = false;
+}
+$("btnConnect").onclick = () => runConnect(false);
+$("btnDisconnect").onclick = () => runConnect(true);
 ["inBase", "inKey"].forEach((id) => $(id).addEventListener("change", loadFrame));
+$("btnStartBig").onclick = startGw;
 
-// ── 键盘快捷键（浏览器/编辑器约定） ──
+// ── 托盘与窗口事件（Rust 侧 emit）──
+// 托盘菜单动作复用壳内既有逻辑（带设置的启停与更新检查），不在 Rust 重复实现第二份。
+try {
+  window.__TAURI__.event.listen("ofd://tray", (e) => {
+    const [action, arg] = String(e.payload || "").split(":");
+    if (action === "open-chat") openPage("chat");
+    else if (action === "open-about") openPage("about");
+    else if (action === "open-settings") { setSettingsCat(arg || "general"); openPage("settings"); }
+    else if (action === "gateway-toggle") { if (gwState.running) requestStop(); else startGw(); }
+    else if (action === "check-update") { openPage("about"); checkUpdate(true); }
+  });
+  // 窗口激活（Rust 发的 ofd://activ）：延时把键盘焦点交给子 webview。
+  // 延时是关键——让命令落在事件泵的正常派发点，而不是激活通知的重入点。
+  window.__TAURI__.event.listen("ofd://activ", () => {
+    if (!dashAwake()) return; // 苏醒期内 MoveFocus 会卡死整条 IPC
+    setTimeout(dashFocusIfAwake, 30);
+  });
+  // 收进托盘：这期间不动子 webview。
+  window.__TAURI__.event.listen("ofd://tucked", () => { setTucked(true); closeGwMenu(false); });
+  // 从托盘唤起（Rust 在窗口可见之后发）：补发压下的显隐、补建/重对齐子 webview。
+  window.__TAURI__.event.listen("ofd://revealed", () => {
+    setTucked(false);
+    setTimeout(scheduleLayout, 150);
+  });
+  // 关闭按钮设为「每次询问」：窗口留着，由这里问。
+  window.__TAURI__.event.listen("ofd://close-asked", async () => {
+    const r = await askSheet({
+      title: t.closeTitle, text: t.closeText,
+      actions: [{ value: "tray", label: t.closeToTray, kind: "primary" }, { value: "quit", label: t.quit }],
+    });
+    if (r === "tray") invoke("tuck_window").catch(() => {});
+    else if (r === "quit") invoke("quit_app").catch(() => {});
+  });
+} catch { /* 事件 API 缺席时静默 */ }
+
+// ── 键盘快捷键（编辑器/浏览器约定）──
 document.addEventListener("keydown", (e) => {
   const ctrl = e.ctrlKey || e.metaKey;
-  if (ctrl && e.key.toLowerCase() === "b") { e.preventDefault(); setCollapsed(!$("sidebar").classList.contains("collapsed")); }
-  if (ctrl && e.key.toLowerCase() === "w" && activePage) { e.preventDefault(); closeTab(activePage); }
-  if (ctrl && e.key === ",") { e.preventDefault(); openTab("settings"); }
-  // Ctrl+1..8 切到第 N 个标签，Ctrl+9 到最后一个（浏览器约定）。
-  if (ctrl && !e.shiftKey && !e.altKey && e.key >= "1" && e.key <= "9" && openTabs.length) {
-    e.preventDefault();
-    const i = e.key === "9" ? openTabs.length - 1 : Number(e.key) - 1;
-    const id = openTabs[Math.min(i, openTabs.length - 1)];
-    if (id) activateTab(id);
+  const k = e.key.toLowerCase();
+  if (ctrl && k === "b") { e.preventDefault(); setCollapsed(!$("sidebar").classList.contains("collapsed")); }
+  else if (ctrl && k === ",") { e.preventDefault(); openPage("settings"); }
+  else if (ctrl && k === "q" && !e.shiftKey) { e.preventDefault(); invoke("quit_app").catch(() => {}); }
+  // Ctrl+1..8 切到第 N 个页面（顺序即侧栏顺序）。
+  else if (ctrl && !e.shiftKey && !e.altKey && e.key >= "1" && e.key <= "9") {
+    const id = PAGES[Number(e.key) - 1];
+    if (id) { e.preventDefault(); openPage(id); }
   }
 });
 
@@ -1255,16 +1359,18 @@ async function waitIpcReady() {
 (async function init() {
   await waitIpcReady();
   try { applySettings(await invoke("load_settings")); } catch { /* 首次运行为空 */ }
-  // 自启勾选框以 Rust 侧权威值初始化（settings 缺键=默认开）；随后
-  // applyLang 会把文案填上。
-  try { $("chkAutostart").checked = await invoke("autostart_get"); } catch { $("chkAutostart").checked = settings.autostart !== false; }
+  // 自启开关以 Rust 侧权威值初始化（settings 缺键=默认开）；applyLang 会把文案填上。
+  try { $("swAutostart").setAttribute("aria-checked", String(await invoke("autostart_get"))); }
+  catch { $("swAutostart").setAttribute("aria-checked", settings.autostart !== false); }
   try { setCollapsed(localStorage.getItem("ofd-desktop-sidebar") === "1"); } catch {}
-  restoreTabs();
+  try { const saved = localStorage.getItem(PAGE_KEY); if (DASH_PAGES.includes(saved)) activePage = saved; } catch {}
+  // 静态标记里的图标（导航图标的在 renderSidebar 里给）。
+  for (const el of document.querySelectorAll("[data-ico]")) el.prepend(icon(el.dataset.ico));
   applyLang();
-  renderEmptyChips();
-  renderTabs();
-  renderSidebar();
-  // 自动读取网关 key（best-effort）：装完即用的一部分。
+  // 首屏已画好：此刻才让原生窗口现身（窗口初始不可见，启动不闪空白窗）。
+  // 返回值 = 窗口是否已经显示（静默自启为 false）：在那之前不碰子 webview。
+  try { setTucked(!(await invoke("shell_ready"))); } catch { setTucked(false); }
+  // 自动读取网关令牌（best-effort）：装完即用的一部分。
   if (!$("inKey").value.trim()) {
     try {
       const { bin } = currentInputs();
@@ -1273,41 +1379,33 @@ async function waitIpcReady() {
       try { await invoke("save_settings", { settings: currentInputs() }); } catch {}
     } catch { /* 静默 */ }
   }
+  syncShellPages();
   loadFrame();
   layoutDash();
   new ResizeObserver(() => scheduleLayout()).observe($("frameWrap"));
   window.addEventListener("resize", () => scheduleLayout());
-  // 从托盘/静默态唤起：document 转 visible 时补建/重对齐子 webview
-  //（隐藏期间 layoutDash 被跳过，这里是对它的唯一补偿路径）。
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) scheduleLayout(); });
   try { await invoke("set_language", { lang: effLang() }); } catch {}
   await refresh();
   // 网关随应用自启（默认开）：启动软件就是为了用它——首个状态刷新
   // 确认未运行时自动拉起，用户不必再点「启动网关」。只在启动时尝试
   // 一次：外部网关在场时 gateway_start 返回 already-running 无副作用；
   // 之后用户手动停止的意愿不被翻案（引导卡与按钮仍是兜底真相）。
-  if (!gwRunning) {
-    try { await startGw(); } catch { /* 失败留给引导卡与状态栏呈现 */ }
+  if (!gwState.running) {
+    try { await startGw(); } catch { /* 失败留给引导卡呈现 */ }
   }
-  // 密钥下拉动态化（自启后网关在跑，keys API 可达）。
-  refreshProviderSelect().catch(() => {});
   setInterval(refresh, 3000);
 })();
 </script>
 <script src="assets/gsap.min.js"></script>
 <script>
-// 桌面壳微动效（与 dashboard 同库同纪律）：骨架进场 + 状态点呼吸。
+// 桌面壳微动效（与 dashboard 同库同纪律）：骨架进场 + 按钮按压回弹。
+// gsap 走 CSSOM 改样式——CSP 拦的是标记里的行内 style 属性，不拦它。
 (function () {
   'use strict';
   if (typeof gsap === 'undefined' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   gsap.defaults({ duration: 0.35, ease: 'power2.out' });
-  gsap.from(['.sidebar', '.tabstrip', '.statusbar'], { autoAlpha: 0, y: 6, stagger: 0.05, duration: 0.28, clearProps: 'all' });
+  gsap.from(['.sidebar', '.toolbar'], { autoAlpha: 0, y: 6, stagger: 0.05, duration: 0.28, clearProps: 'all' });
   gsap.from('.nav-item', { autoAlpha: 0, x: -6, stagger: 0.025, duration: 0.25, delay: 0.06, clearProps: 'all' });
-  const dot = document.getElementById('sbDot');
-  if (dot) {
-    const pulse = () => { if (dot.className.indexOf('on') >= 0) gsap.to(dot, { scale: 1.25, duration: 1.1, ease: 'sine.inOut', repeat: -1, yoyo: true }); };
-    pulse();
-  }
   document.querySelectorAll('button').forEach((b) => {
     b.addEventListener('pointerdown', () => gsap.fromTo(b, { scale: 0.97 }, { scale: 1, duration: 0.22, ease: 'back.out(2)' }));
   });

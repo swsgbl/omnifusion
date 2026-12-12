@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "shell-events",
+  "description": "The shell page listens for signals sent by the Rust side (tray menu actions, window tucked/revealed/activated, close asked). Listen only: the shell never emits, and the embedded dashboard webview (label dash) is deliberately not covered.",
+  "local": true,
+  "webviews": ["main"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

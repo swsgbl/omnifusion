@@ -161,6 +161,7 @@ try { document.cookie = 'ofdPageLoaded=' + Date.now() + '; path=/; SameSite=Lax'
   if (EMBED) {
     nav.hidden = true;
     document.querySelector('.skip').hidden = true;
+    document.querySelector('header h1').hidden = true; // 桌面壳的顶栏已有页面名
   } else {
     const link = (href, text) => { const a = document.createElement('a'); a.href = href; a.textContent = text; return a; };
     nav.replaceChildren(

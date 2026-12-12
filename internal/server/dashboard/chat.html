@@ -27,6 +27,7 @@
   .composer { display: flex; gap: 10px; padding: 12px 20px 16px; }
   textarea { flex: 1; resize: vertical; min-height: 52px; max-height: 200px; padding: 9px 12px; }
   .hint { color: #8b949e; font-size: 12px; }
+  #welcome { text-wrap: pretty; } /* 末行孤字收进行里 */
   textarea::placeholder { color: #8b949e; } /* #6e7681 在输入框底色上只有 3.6:1 */
   .ops { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
   .ops input { accent-color: #58a6ff; }
@@ -173,6 +174,7 @@ try { document.cookie = 'ofdPageLoaded=' + Date.now() + '; path=/; SameSite=Lax'
   if (EMBED) {
     nav.hidden = true;
     document.querySelector('.skip').hidden = true;
+    document.querySelector('header h1').hidden = true; // 桌面壳的顶栏已有页面名
   } else {
     const link = (href, text) => { const a = document.createElement('a'); a.href = href; a.textContent = text; return a; };
     nav.replaceChildren(
