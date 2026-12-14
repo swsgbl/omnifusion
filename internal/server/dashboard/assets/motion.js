@@ -70,6 +70,7 @@
   // 厂商双语名：[中文名, English name]。zh 模式 → "中 (En)"，en 模式 → "En (中)"；
   // 同名只显示一次。新厂商在此登记。
   const VENDORS = {
+    amd: ['AMD Token Factory', 'AMD Token Factory'],
     anthropic: ['Anthropic', 'Anthropic'],
     ark: ['火山方舟（豆包）', 'Volcengine Ark (Doubao)'],
     cerebras: ['Cerebras', 'Cerebras'],

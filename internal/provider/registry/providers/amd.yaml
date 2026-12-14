@@ -1,0 +1,73 @@
+providers:
+  - id: amd
+    kind: openai_compat
+    display_name: AMD Token Factory
+    # AMD AI 开发者计划（Radeon Cloud）的开放模型 API，模型跑在 AMD 自家
+    # GPU 上（官方 /models 的 providerId=self-dploy），不是聚合面——429 是
+    # 本账号的限额，不设 aggregator。
+    # 2026-12-14 建档。base_url 与协议核对：官方 OpenAI 兼容端点
+    # developer.amd.com.cn/radeon/api/v1（Mastra「AMD Token Factory (China)」
+    # 与 AMD 在 Dify 市场发布的 Token Factory 插件均用此地址）；同址另有
+    # Anthropic 兼容面 /messages，本注册表用不到、未登记。密钥在
+    # developer.amd.com.cn/radeon/tokenfactory 创建，rc- 前缀。
+    base_url: https://developer.amd.com.cn/radeon/api/v1
+    auth_style: bearer
+    key_env: AMD_API_KEY
+    signup_url: https://developer.amd.com.cn/radeon/tokenfactory
+    capabilities:
+      input: [text]
+      output: [text]
+      features: [tools]
+    # 免费口径：AMD 官方文档需登录，未能直接核对。AMD 在 Dify 市场发布的
+    # Token Factory 插件说明写明——每日免费额度、按积分（pts）计量、「不向
+    # 用户计费」，额度与限速因账号而异（示例账号 1 USD/天、20 请求/分钟），
+    # 以账号的 Model Usage 为准；第三方转述的 10 USD/天未经官方核实，不登记。
+    # 按 gonka / NVIDIA 开发者额度的同类口径：每日免费额度内按 $0 登记。
+    free_tier: 每日免费额度（积分计、不计费；额度与限速因账号而异，以账号的 Model Usage 为准）
+    models:
+      # 2026-12-14 经官方 /models（需 key）核对：15 项 = 12 个对话模型 +
+      # 3 个输出为 decision 的路由服务（Clef / d3 / d3-flash，不登记）。
+      # 窗口取官方 context_length；模型 id 大小写必须与清单完全一致。
+      # 未登记的两个 1B / 2B 小模型（MiniCPM5-2B、MiniCPM-V-4.7-1B）能力
+      # 不足以进对话与管家的候选池。多数模型官方标注支持图片输入，本注册表
+      # 只登记文本（图片链路未实测）。
+      - id: DeepSeek-V4.1-Flash
+        context_window: 1048576
+        price_in: 0
+        price_out: 0
+      - id: DeepSeek-V4-Flash
+        context_window: 1048576
+        price_in: 0
+        price_out: 0
+      - id: Qwen3.8-27B
+        context_window: 262144
+        price_in: 0
+        price_out: 0
+      - id: Qwen4-35B-A3B
+        context_window: 1048576
+        price_in: 0
+        price_out: 0
+      - id: Qwen3.8-Flash-Next
+        context_window: 262144
+        price_in: 0
+        price_out: 0
+      - id: GLM-5.3-Flash
+        context_window: 262144
+        price_in: 0
+        price_out: 0
+      - id: Gemma-4-31B-IT
+        context_window: 262144
+        price_in: 0
+        price_out: 0
+      - id: MiMo-V2.6-Flash
+        context_window: 1048576
+        price_in: 0
+        price_out: 0
+      - id: Hy4-flash
+        context_window: 1048320
+        price_in: 0
+        price_out: 0
+      - id: MiniCPM-V-4.7-35B-A3B
+        context_window: 262144
+        price_in: 0
+        price_out: 0

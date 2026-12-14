@@ -2,6 +2,28 @@
 
 本文件记录用户可感知的变更；格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号语义化（SemVer）。
 
+## [v0.1.45] - 2026-12-14
+
+新增厂商 AMD Token Factory（AMD AI 开发者计划 / Radeon Cloud 的开放模型 API），内置厂商 40 → 41：登记官方清单中的 10 个对话模型，按每日免费额度登记为免费；签名目录 v9；厂商矩阵 PROVIDERS.md 重新生成。网关与路由逻辑零改动。
+> EN: Adds AMD Token Factory (the open-model API of the AMD AI Developer Program / Radeon Cloud) as a built-in provider (40 → 41): ten chat models from the official listing, registered as free within the daily grant; signed catalog v9; the provider matrix PROVIDERS.md is regenerated. Gateway and routing logic are unchanged.
+
+### 新增厂商：AMD Token Factory
+
+- **接入**：OpenAI 兼容端点 `https://developer.amd.com.cn/radeon/api/v1`，密钥 `rc-` 前缀，在 developer.amd.com.cn/radeon/tokenfactory 创建；环境变量 `AMD_API_KEY`，或在密钥页粘贴。
+- **登记 10 个对话模型**（窗口取官方清单）：DeepSeek-V4.1-Flash、DeepSeek-V4-Flash、Qwen3.8-27B、Qwen4-35B-A3B、Qwen3.8-Flash-Next、GLM-5.3-Flash、Gemma-4-31B-IT、MiMo-V2.6-Flash、Hy4-flash、MiniCPM-V-4.7-35B-A3B。官方清单共 15 项：另有 3 个输出为 decision 的路由服务（Clef / d3 / d3-flash）和 2 个 1B / 2B 小模型，不登记。
+- **免费口径**：每日免费额度、按积分计量、不向用户计费；额度与限速因账号而异，以账号的 Model Usage 为准。依据是 AMD 在 Dify 市场发布的 Token Factory 插件说明——AMD 官方文档需登录，未能直接核对；第三方转述的每日额度数字不登记。
+- **模型 id 大小写混排**，请求时须与清单逐字一致（`DeepSeek-V4-Flash`）。请求里的模型名按字面匹配各厂商目录，没有「厂商/模型」写法。
+
+### 需要知道的
+
+- 登记当日（2026-12-14）AMD 的推理网关间歇性不可用：对话请求返回 401「LLMGateway 找不到该令牌」或 502「Model gateway is unavailable」，而同一密钥读取模型清单正常。**对话链路因此尚未完成实测**；AMD 恢复后无需改动，这一家会自动回到候选（网关对 401 的处理是让该厂商冷却 30 分钟，也可在面板里手动清除）。
+
+### 其他
+
+- 签名目录 v9（18 家 95 模型；AMD 条目能力分为 0，即未评级）；内置种子同步。
+- PROVIDERS.md 重新生成（此前停留在 9 月的 24 家）。
+- 网关与路由逻辑零改动。
+
 ## [v0.1.44] - 2026-12-12
 
 桌面壳按 macOS 的交互与设计理念整体重做。侧边栏图标由 14px 的 emoji 换成 18px 的线性图标（与文字同色），去掉「已打开页面」标签栏；状态栏并入顶栏（页面名 · 瞬时消息 · 网关状态胶囊及其菜单）；设置改为「通用 / 网关 / 客户端」双栏；新增「关闭窗口时」选项（收进托盘 / 每次询问 / 直接退出）；客户端接入在应用内完成并写明结果；网关令牌默认打码；托盘左键真正成为开关。修复：静默自启后看不见的窗口占着键盘、托盘菜单会自己关掉、壳页面收不到原生层的事件。

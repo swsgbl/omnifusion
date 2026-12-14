@@ -1,6 +1,6 @@
 {
-  "version": 8,
-  "generated_at": 1796649621,
+  "version": 9,
+  "generated_at": 1797218398,
   "providers": {
     "sambanova": {
       "models": [
@@ -153,6 +153,20 @@
         {"id": "nvidia/nemotron-3-ultra-550b-a55b", "ctx_len": 1048576, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
         {"id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "ctx_len": 131072, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
         {"id": "google/gemma-4-31b-it", "ctx_len": 262144, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0}
+      ]
+    },
+    "amd": {
+      "models": [
+        {"id": "DeepSeek-V4.1-Flash", "ctx_len": 1048576, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "DeepSeek-V4-Flash", "ctx_len": 1048576, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "Qwen3.8-27B", "ctx_len": 262144, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "Qwen4-35B-A3B", "ctx_len": 1048576, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "Qwen3.8-Flash-Next", "ctx_len": 262144, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "GLM-5.3-Flash", "ctx_len": 262144, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "Gemma-4-31B-IT", "ctx_len": 262144, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "MiMo-V2.6-Flash", "ctx_len": 1048576, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "Hy4-flash", "ctx_len": 1048320, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "MiniCPM-V-4.7-35B-A3B", "ctx_len": 262144, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0}
       ]
     }
   }

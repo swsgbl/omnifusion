@@ -10,7 +10,7 @@ import (
 )
 
 var expectedIDs = []string{
-	"agnes", "ai21", "aionlabs", "anthropic", "ark", "cerebras", "chutes", "cloudflare", "cohere",
+	"agnes", "ai21", "aionlabs", "amd", "anthropic", "ark", "cerebras", "chutes", "cloudflare", "cohere",
 	"deepseek", "gemini", "glhf", "gonka", "groq", "huggingface", "hunyuan", "kilo", "llm7",
 	"mimo", "mistral", "modelscope", "nebius", "nscale", "nvidia", "ollama", "ollama-cloud",
 	"opencode-zen", "openrouter", "ovhcloud", "qianfan", "qwen", "qwen-intl", "requesty", "sambanova", "siliconflow", "spark",
@@ -173,6 +173,60 @@ func TestStaticModels(t *testing.T) {
 	}
 	if counts["ollama"] != 0 {
 		t.Errorf("ollama static models = %d, want 0 (dynamic local catalog)", counts["ollama"])
+	}
+}
+
+// TestAMDTokenFactoryContract 钉住 AMD Token Factory 的登记面。模型 id
+// 大小写混排（DeepSeek-V4.1-Flash、Qwen3.8-Flash-Next…），必须与官方
+// /models 逐字一致——改错一个字母路由就是 404；全部按每日免费额度登记
+// 显式 0/0；它不是聚合面（429 是本账号限额，不该收敛到模型）。
+func TestAMDTokenFactoryContract(t *testing.T) {
+	entries, err := Load()
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	var amd *Entry
+	for i := range entries {
+		if entries[i].ID == "amd" {
+			amd = &entries[i]
+		}
+	}
+	if amd == nil {
+		t.Fatal("amd not declared")
+	}
+	wantCtx := map[string]int64{
+		"DeepSeek-V4.1-Flash":   1048576,
+		"DeepSeek-V4-Flash":     1048576,
+		"Qwen3.8-27B":           262144,
+		"Qwen4-35B-A3B":         1048576,
+		"Qwen3.8-Flash-Next":    262144,
+		"GLM-5.3-Flash":         262144,
+		"Gemma-4-31B-IT":        262144,
+		"MiMo-V2.6-Flash":       1048576,
+		"Hy4-flash":             1048320,
+		"MiniCPM-V-4.7-35B-A3B": 262144,
+	}
+	prices := amd.PriceIndex()
+	gotCtx := map[string]int64{}
+	for _, m := range amd.StaticModels() {
+		gotCtx[m.ID] = m.ContextWindow
+		if p, ok := prices[m.ID]; !ok || p.In != 0 || p.Out != 0 {
+			t.Errorf("amd %s price = %+v ok=%v, want explicit free", m.ID, p, ok)
+		}
+	}
+	if len(gotCtx) != len(wantCtx) {
+		t.Errorf("amd declares %d models, want %d: %v", len(gotCtx), len(wantCtx), gotCtx)
+	}
+	for id, ctx := range wantCtx {
+		if gotCtx[id] != ctx {
+			t.Errorf("amd %s context = %d, want %d (missing = 0)", id, gotCtx[id], ctx)
+		}
+	}
+	if amd.Aggregator {
+		t.Error("amd must not be an aggregator: its 429 is the account's own limit")
+	}
+	if amd.KeyEnv != "AMD_API_KEY" || amd.BaseURL != "https://developer.amd.com.cn/radeon/api/v1" {
+		t.Errorf("amd key_env/base_url = %q / %q", amd.KeyEnv, amd.BaseURL)
 	}
 }
 
