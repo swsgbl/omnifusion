@@ -2,6 +2,36 @@
 
 本文件记录用户可感知的变更；格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号语义化（SemVer）。
 
+## [v0.1.46] - 2026-12-17
+
+每周扫描 #10：免费池轮换与注册表真实性维护。内置厂商仍为 41 家（构成不变），网关与路由逻辑零改动。
+> EN: Weekly scan #10: free-pool rotation and registry-truth maintenance. Still 41 built-in providers (composition unchanged); gateway and routing logic untouched.
+
+### 免费池轮换（全部当日实测）
+
+- **Kilo**：liquid/lfm-3-1.7b:free 与 particle-ai/particle-1:free 已从 isFree 切片消失（后者同时退出 OpenRouter 的 :free 名单）——删；z-ai/glm-5.3:free（1M ctx）与 upstage/solar-mini-4-5-free（512K ctx）匿名实测 200——登记。scaledown/toolcall(:fast):free 是纯工具模型（无 tools 数组的普通对话 400）、~z-ai/glm-latest:free 匿名即 401，都不登记。
+- **NVIDIA**：moonshotai/kimi-k3.1-pro 自 11 月底起 503「列而不服务」，本轮经生产网关实测 200（16s）转正登记；poolside/laguna-xs-2.1、qwen/qwen4-35b-a3b（1M ctx）、thinkingmachines/inkling-2-small 三个新模型实测 200（亚秒～2s）登记。
+- **ModelScope**：deepseek-ai/DeepSeek-V4.1-Flash 迭代上线（官方站公开 API 确认在库），登记。
+- **OVHcloud**：两个旧登记 id 与上游实收不符（大小写/命名都变了：qwen3.5-397b-a17b → Qwen3.5-397B-A17B、llama-3.3-70b-instruct → Meta-Llama-3_3-70B-Instruct），按实收修正；DeepSeek-V4.1-Flash-1017（1M ctx）匿名实测 200 登记（连发第二下即 429，匿名限速很紧）。上游已挂 PAYG 牌价（DeepSeek-V4.1-Flash $0.31/$1.25），匿名免费车道仍在。
+- **Gemini**：官方 models 文档核对——Gemini 4 家族上线，登记面向大众的高速档 gemini-4-hydrogen 与上代主力 gemini-3.8-flash（均 1M ctx）；官方已限制新用户访问 2.5 系（2.5 仍在服务，保留）。
+
+### SambaNova：目录大换血 + 免费层口径修正
+
+- live /models 本轮实收仅 4 个模型：此前登记的 DeepSeek-V3.2/V3.1、MiniMax-M3/M2.7、Meta-Llama-3.3-70B-Instruct 已全部上游下架——删；GLM-5.3 与 MiniMax-M3.1-Flash 按 /models 官方牌价登记为 BYOK 付费（$2.80/$8.80、$0.30/$1.20，USD/1M）。
+- **免费层口径修正**：官方 rate-limits 表确认免费层无需绑卡、仅覆盖表内 gpt-oss-120b 与 gemma-4-31B-it（每模型约 200K tokens/天）；「全模型 20M tokens/天」是绑卡 Developer 档——旧注记把两者搞混了，本轮修正（两个表内模型维持 0/0 免费）。
+
+### 签名目录 v10 与其他
+
+- feed v10（18 家 95 模型）：kilo/nvidia/sambanova/modelscope/openrouter 块按上述轮换更新；AMD DeepSeek-V4-Flash 按当日真实流量（对话/流式/工具 3/3 全 200——12-14 推理网关故障已恢复）从 probation 升 stable。内置种子同步；seed.json 加入 eol=lf 锁定（与 feed.json 同口径，防 CRLF 漂移）。PROVIDERS.md 重新生成。
+- **v0.1.45 遗留的 AMD 对话链路验证已补齐**：非流式/流式/工具调用经生产网关全部 200，无需任何升级操作。
+
+### 观察名单（本轮核查后维持不收录）
+
+- **Fortytwo**（platform.fortytwo.network）：第三方两源记载每日 300 万输入 + 100 万输出 tokens 免费（仅邮箱注册，模型 deepseek/deepseek-v4.1-flash-1017:free）；API 端点真实（OpenAI 兼容、401 规范报错），但免费层说明全在登录墙后、官方公开页零字——按「免费额度只认官方」纪律暂不收录，下轮复核。
+- **Inpherio**：官方免费层实锤（验证邮箱免卡、每日 25 次免费、OpenAI/Anthropic/Ollama 三协议兼容），但 Free* 模型标记只在 JS 市集页渲染（API 与静态清单都不带），无法确定哪些模型适用——仍不收录。
+- **Perch AI**：官方确认免费模型只能在它自家应用内用（无公开 API）——排除，Cline 同理。**AxForge**：axforge.com 已成域名停放页——排除。**SCNet 超算互联网**：免费面=新人一次性赠额+包月订阅制（9.9 元/8000 万），不符合永久免费层/按量 BYOK 任一口径——排除。**火山方舟**「个人每日 200 万」官方文档实为安心体验模式（实名认证+手动逐模型开通）——维持 BYOK 口径不变。
+- freellm.net/awesome-freellm-apis 的 Perch AI、Cline 等条目与 SambaNova 免费层描述与官方口径不符，交叉核对时以官方文档为准。
+
 ## [v0.1.45] - 2026-12-14
 
 新增厂商 AMD Token Factory（AMD AI 开发者计划 / Radeon Cloud 的开放模型 API），内置厂商 40 → 41：登记官方清单中的 10 个对话模型，按每日免费额度登记为免费；签名目录 v9；厂商矩阵 PROVIDERS.md 重新生成。网关与路由逻辑零改动。

@@ -3,3 +3,4 @@
 # 永远验不过。签名面文件锁死 LF，签名必须对这里的确切字节做。
 catalog/feed.json text eol=lf
 catalog/feed.json.sig text eol=lf
+internal/catalogfeed/seed.json text eol=lf

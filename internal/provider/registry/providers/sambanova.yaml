@@ -2,9 +2,12 @@ providers:
   - id: sambanova
     kind: openai_compat
     display_name: SambaNova Cloud
-    # 官方 OpenAI 兼容端点（docs.sambanova.ai）。免费 = Developer 档
-    #（免支付方式）：全模型共享 20M tokens/天，约 20 RPM。
-    # 2026-08-31 实测：/v1/models 公开免鉴权，下列 7 个模型为当日实收。
+    # 官方 OpenAI 兼容端点（docs.sambanova.ai）。免费层无需绑卡（官方
+    # rate-limits 表内模型 gpt-oss-120b 与 gemma-4-31B-it：每模型
+    # 20 RPM / 20 RPD / 约 200K tokens/天）；绑卡 Developer 档才是
+    # 全模型 20M tokens/天——旧注记把 20M 当免费层是错的，2026-12-17
+    # 扫描 #10 修正。/v1/models 公开免鉴权，本轮实收仅 4 个模型
+    # （此前登记的 DeepSeek/MiniMax-M3/M2.7/Meta-Llama 已全部下架）。
     base_url: https://api.sambanova.ai/v1
     auth_style: bearer
     key_env: SAMBANOVA_API_KEY
@@ -13,27 +16,21 @@ providers:
       input: [text]
       output: [text]
       features: [tools]
-    free_tier: Developer 档：全模型共享 20M tokens/天（约 20 RPM）
-    rate_limits: {tpd: 20000000}
+    free_tier: 免费层无需绑卡（表内两模型每模型约 200K tokens/天）；绑卡 Developer 档 20M tokens/天
+    rate_limits: {rpd: 20, tpd: 200000}
     models:
-      - id: DeepSeek-V3.2
-        price_in: 0
-        price_out: 0
-      - id: DeepSeek-V3.1
-        price_in: 0
-        price_out: 0
-      - id: MiniMax-M3
-        price_in: 0
-        price_out: 0
-      - id: MiniMax-M2.7
-        price_in: 0
-        price_out: 0
+      # 官方免费层表内的两个模型登记 0/0；GLM-5.3 与 MiniMax-M3.1-Flash
+      # 未见于免费层表，按 /models 官方牌价登记为 BYOK 付费
+      # （GLM-5.3 $2.80/$8.80、MiniMax-M3.1-Flash $0.30/$1.20，USD/1M）。
       - id: gpt-oss-120b
         price_in: 0
         price_out: 0
       - id: gemma-4-31B-it
         price_in: 0
         price_out: 0
-      - id: Meta-Llama-3.3-70B-Instruct
-        price_in: 0
-        price_out: 0
+      - id: GLM-5.3
+        price_in: 2.8
+        price_out: 8.8
+      - id: MiniMax-M3.1-Flash
+        price_in: 0.3
+        price_out: 1.2

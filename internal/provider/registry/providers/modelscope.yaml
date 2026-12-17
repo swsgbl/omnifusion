@@ -26,3 +26,8 @@ providers:
       - id: deepseek-ai/DeepSeek-V4-Flash-0731
         price_in: 0
         price_out: 0
+      # 2026-12-17 扫描 #10：V4.1-Flash 迭代上线（官方站公开 API 确认
+      # 在库）新登记。
+      - id: deepseek-ai/DeepSeek-V4.1-Flash
+        price_in: 0
+        price_out: 0

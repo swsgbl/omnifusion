@@ -29,3 +29,17 @@ providers:
         context_window: 1048576
         price_in: 0
         price_out: 0
+      # 2026-12-17 扫描 #10：官方 models 文档核对——Gemini 4 家族上线
+      # （carbon/neon/hydrogen，其中 hydrogen 是面向大众的高速档、
+      # 1M ctx），3.8 Flash 为上代主力 Flash，两者 id 直证后新登记；
+      # 官方已限制新用户访问 2.5 系（建议新项目用 4 Hydrogen /
+      # 3.5 Flash-Lite），2.5 仍在服务故保留。免费层按 AI Studio
+      # flash 档口径登记（与在册条目同口径）。
+      - id: gemini-4-hydrogen
+        context_window: 1048576
+        price_in: 0
+        price_out: 0
+      - id: gemini-3.8-flash
+        context_window: 1048576
+        price_in: 0
+        price_out: 0

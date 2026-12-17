@@ -10,11 +10,21 @@ providers:
       input: [text]
       output: [text]
       features: []
-    free_tier: beta 期 14 个模型免费（1 RPM），欧洲节点
+    free_tier: 匿名免费车道（实测 200、约 2 RPM 限速）；超出走 PAYG 牌价
     models:
-      - id: qwen3.5-397b-a17b
+      # 2026-12-17 扫描 #10：live /models 实收 20 个；两个旧登记的 id
+      # 与上游实收大小写/命名不符（qwen3.5-397b-a17b→Qwen3.5-397B-A17B、
+      # llama-3.3-70b-instruct→Meta-Llama-3_3-70B-Instruct），已按实收
+      # 修正。DeepSeek-V4.1-Flash-1017（1M ctx）匿名实测 200 新登记
+      # （连发第二下即 429，匿名限速很紧）。上游已挂 PAYG 牌价（如
+      # DeepSeek-V4.1-Flash $0.31/$1.25），匿名车道仍免费。
+      - id: Qwen3.5-397B-A17B
         price_in: 0
         price_out: 0
-      - id: llama-3.3-70b-instruct
+      - id: Meta-Llama-3_3-70B-Instruct
+        price_in: 0
+        price_out: 0
+      - id: DeepSeek-V4.1-Flash-1017
+        context_window: 1048576
         price_in: 0
         price_out: 0

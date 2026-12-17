@@ -27,6 +27,11 @@ providers:
       # 2026-12-07 每周扫描 #9 复核：z-ai/glm-5.3-flash 经生产网关
       # 实测 200（4.0s）新登记；kimi-k3.1-pro 仍 503 upstream_5xx
       # （列在清单但不真正提供服务），继续不登记。
+      # 2026-12-17 每周扫描 #10 复核：kimi-k3.1-pro 经生产网关实测
+      # 200（16s，此前 503 列而不服务）新登记；
+      # poolside/laguna-xs-2.1、qwen/qwen4-35b-a3b（1M ctx）、
+      # thinkingmachines/inkling-2-small 均在 live /models 且实测
+      # 200（亚秒～2s），新登记。
       - id: nvidia/nemotron-3-ultra-550b-a55b
         price_in: 0
         price_out: 0
@@ -49,5 +54,19 @@ providers:
         price_in: 0
         price_out: 0
       - id: z-ai/glm-5.3-flash
+        price_in: 0
+        price_out: 0
+      - id: moonshotai/kimi-k3.1-pro
+        context_window: 1048576
+        price_in: 0
+        price_out: 0
+      - id: poolside/laguna-xs-2.1
+        price_in: 0
+        price_out: 0
+      - id: qwen/qwen4-35b-a3b
+        context_window: 1048576
+        price_in: 0
+        price_out: 0
+      - id: thinkingmachines/inkling-2-small
         price_in: 0
         price_out: 0
