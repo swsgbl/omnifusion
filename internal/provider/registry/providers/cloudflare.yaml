@@ -33,3 +33,19 @@ providers:
         context_window: 262144
         price_in: 0
         price_out: 0
+      # 2026-12-21 扫描 #11：官方 models 文档页直证三个新 id——
+      # deepseek-v4.1-flash-1214（1M ctx，文档示例代码原文）与
+      # deepseek-v4.1-flash-1017（同架构 1M ctx）、
+      # thinkingmachines/inkling-2-small（1M ctx，text+image 输入）。
+      - id: "@cf/deepseek-ai/deepseek-v4.1-flash-1214"
+        context_window: 1048576
+        price_in: 0
+        price_out: 0
+      - id: "@cf/deepseek-ai/deepseek-v4.1-flash-1017"
+        context_window: 1048576
+        price_in: 0
+        price_out: 0
+      - id: "@cf/thinkingmachines/inkling-2-small"
+        context_window: 1048576
+        price_in: 0
+        price_out: 0

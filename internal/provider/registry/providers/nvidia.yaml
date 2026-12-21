@@ -32,6 +32,12 @@ providers:
       # poolside/laguna-xs-2.1、qwen/qwen4-35b-a3b（1M ctx）、
       # thinkingmachines/inkling-2-small 均在 live /models 且实测
       # 200（亚秒～2s），新登记。
+      # 2026-12-21 每周扫描 #11 复核：在册 12 个全部仍 live；
+      # thinkingmachines/inkling-2-mini 新出现在公开清单（上轮已
+      # 经生产网关实测 200）新登记。gemma-3-12b-it/gemma-3-4b-it
+      # 系两代前旧模型、cosmos-reason2-8b 为 VLM 推理小模型、
+      # pplx-decider-v1.3 与 nemotron-3.5-decision-8b 是决策输出
+      # 模型，均不登记。
       - id: nvidia/nemotron-3-ultra-550b-a55b
         price_in: 0
         price_out: 0
@@ -68,5 +74,8 @@ providers:
         price_in: 0
         price_out: 0
       - id: thinkingmachines/inkling-2-small
+        price_in: 0
+        price_out: 0
+      - id: thinkingmachines/inkling-2-mini
         price_in: 0
         price_out: 0

@@ -1,0 +1,61 @@
+providers:
+  - id: moark
+    kind: openai_compat
+    display_name: 模力方舟（Gitee AI）
+    # 模力方舟（原 Gitee AI，moark.com，开源中国旗下）：官方文档明确
+    # 「每个账号每天可以免费调用各种模型，共 100 次」，Gitee 账号登录
+    # 即可注册；OpenAI 兼容端点（官方示例代码 api.moark.com/v1/
+    # chat/completions，Bearer 访问令牌；旧域名 ai.gitee.com/v1 同样
+    # 可达）。2026-12-21 实测：公开 GET /v1/models 免鉴权返回 178 个
+    # 模型（含 7 个 DeepSeek、6 个 GLM、15+ 个 Qwen、Kimi/MiniMax/
+    # ERNIE/Step 等对话模型与图像/语音/嵌入等）；chat 对假密钥/缺密钥
+    # 均回 401 authentication_error（标准 Bearer 形态）。
+    # 免费口径=每日 100 次为总量（跨模型共享），超出转按量付费（不登记）。
+    base_url: https://api.moark.com/v1
+    auth_style: bearer
+    key_env: MOARK_API_KEY
+    signup_url: https://moark.com
+    capabilities:
+      input: [text]
+      output: [text]
+      features: []
+    free_tier: 每日 100 次免费调用（官方文档，跨模型共享总量；Gitee 账号登录）
+    rate_limits: {rpd: 100}
+    models:
+      # 2026-12-21 每周扫描 #11 登记：官方公开 /v1/models 实收 178 项，
+      # 此处登记 11 个代表性对话锚点（每日 100 次额度内 $0）；上游不透出
+      # 上下文窗口，留空（0 = 不过滤）以 live 清单为准。图像/语音/嵌入/
+      # OCR/翻译类不登记。
+      - id: DeepSeek-V4.1-Flash-1214
+        price_in: 0
+        price_out: 0
+      - id: DeepSeek-V4-Pro
+        price_in: 0
+        price_out: 0
+      - id: GLM-5.4
+        price_in: 0
+        price_out: 0
+      - id: GLM-5.3-Flash
+        price_in: 0
+        price_out: 0
+      - id: qwen3.8-flash
+        price_in: 0
+        price_out: 0
+      - id: qwen3.8-max
+        price_in: 0
+        price_out: 0
+      - id: kimi-k3.1-pro
+        price_in: 0
+        price_out: 0
+      - id: MiniMax-M4
+        price_in: 0
+        price_out: 0
+      - id: gemma-4-26B-A4B-it
+        price_in: 0
+        price_out: 0
+      - id: hy4-flash
+        price_in: 0
+        price_out: 0
+      - id: step-5
+        price_in: 0
+        price_out: 0

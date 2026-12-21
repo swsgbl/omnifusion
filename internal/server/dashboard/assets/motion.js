@@ -84,6 +84,7 @@
     hunyuan: ['腾讯混元', 'Tencent Hunyuan'],
     mimo: ['小米 MiMo', 'Xiaomi MiMo'],
     mistral: ['Mistral', 'Mistral'],
+    moark: ['模力方舟（Gitee AI）', 'Gitee AI (moark)'],
     modelscope: ['魔搭 ModelScope', 'ModelScope'],
     nvidia: ['英伟达 NVIDIA NIM', 'NVIDIA NIM'],
     ollama: ['Ollama（本地）', 'Ollama (local)'],

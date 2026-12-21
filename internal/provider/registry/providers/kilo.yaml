@@ -39,10 +39,21 @@ providers:
     # toolcall-fast:free 是纯工具模型（无 tools 数组的普通对话
     # 400），~z-ai/glm-latest:free 匿名即 PAID_MODEL_AUTH_REQUIRED，
     # 都不登记。
+    # 2026-12-21 每周扫描 #11 全量复核：z-ai/glm-5.3:free 已从
+    # isFree 切片消失且 chat 回 unavailable_model（上线仅 4 天，
+    # 免费池轮换之快可见一斑），删掉；liquid/lfm-3-1.7b:free 回归
+    # isFree 切片且重试拿到 200，重新登记。新面孔
+    # prime-intellect/intellect-4:free 在切片里但整轮探测全部 429
+    # （无一次 200，也无历史验证），本轮不登记、下轮复核。
+    # stealth/glyph-cluster（isFree、无 :free 后缀）维持只在
+    # 签名目录里登记的现况。
       - id: kilo-auto/free
         price_in: 0
         price_out: 0
       - id: openrouter/free
+        price_in: 0
+        price_out: 0
+      - id: liquid/lfm-3-1.7b:free
         price_in: 0
         price_out: 0
       - id: nvidia/nemotron-3.5-lightning:free
@@ -58,9 +69,6 @@ providers:
         price_in: 0
         price_out: 0
       - id: nvidia/nemotron-3.5-super-vl:free
-        price_in: 0
-        price_out: 0
-      - id: z-ai/glm-5.3:free
         price_in: 0
         price_out: 0
       - id: upstage/solar-mini-4-5-free

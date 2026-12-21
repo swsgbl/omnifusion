@@ -2,6 +2,37 @@
 
 本文件记录用户可感知的变更；格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号语义化（SemVer）。
 
+## [v0.1.47] - 2026-12-21
+
+每周扫描 #11：新增厂商模力方舟（Gitee AI / moark.com），内置厂商 41 → 42；免费池轮换。网关与路由逻辑零改动。
+> EN: Weekly scan #11: adds 模力方舟 (Gitee AI / moark.com) as a built-in provider (41 → 42) and rotates the free pools. Gateway and routing logic are unchanged.
+
+### 新增厂商：模力方舟（Gitee AI）
+
+- **接入**：Gitee 账号登录 https://moark.com 注册，在控制台创建访问令牌；OpenAI 兼容端点 `https://api.moark.com/v1`（Bearer；旧域名 ai.gitee.com 同样可达）；环境变量 `MOARK_API_KEY`，或在密钥页粘贴。
+- **免费**：官方文档明确「每个账号每天可以免费调用各种模型，共 100 次」——跨模型共享的每日总量。
+- **登记 11 个代表性对话锚点**：DeepSeek-V4.1-Flash-1214、DeepSeek-V4-Pro、GLM-5.4、GLM-5.3-Flash、qwen3.8-flash、qwen3.8-max、kimi-k3.1-pro、MiniMax-M4、gemma-4-26B-A4B-it、hy4-flash、step-5。官方公开 /v1/models 实收 178 个模型（另有 ERNIE、Step、InternLM 等与图像/语音/嵌入类），完整面以 live 清单为准。
+- **模型 id 大小写混排**（DeepSeek-V4.1-Flash-1214、qwen3.8-max…），请求时须与官方清单逐字一致。
+
+### 免费池轮换（全部当日实测）
+
+- **Kilo**：z-ai/glm-5.3:free 上线仅 4 天即下架（chat 回 unavailable_model）——删；liquid/lfm-3-1.7b:free 回归 isFree 切片且重试拿到 200——重新登记。新面孔 prime-intellect/intellect-4:free 全轮探测皆 429（无 200 历史），本轮不登记、下轮复核。
+- **NVIDIA**：thinkingmachines/inkling-2-mini 首次出现在公开清单（上轮已实测 200）登记；在册 12 个全部健在。
+- **OVHcloud**：qwen3.6-35b-a3b 与 gemma-4-26b-a4b 匿名实测 200，登记。
+- **Cloudflare Workers AI**：官方模型文档页直证三个新 id——@cf/deepseek-ai/deepseek-v4.1-flash-1214（1M ctx，官方示例代码原文）、@cf/deepseek-ai/deepseek-v4.1-flash-1017（1M ctx）、@cf/thinkingmachines/inkling-2-small（1M ctx，text+image 输入）。
+
+### 观察名单（核查后维持不收录）
+
+- **Fortytwo**：免费层说明仍在登录墙后（官方公开页零字），第三方两源记载维持，下轮复核。
+- **Inpherio**：Free* 模型标记仍只在 JS 市集页渲染，无法机读哪些模型适用。
+- **七牛云 Conatus Free**：每日 1 亿 token 的前提是一笔超 100 元充值——非无成本免费层，排除。
+- **中国电信 AI STORE**：万亿 token「共享额度」为限时活动（2026-12-31 截止、先到先得）——非持续免费层，排除。
+- freellm.net/awesome-freellm-apis（12-21 更新）厂商构成与我们 42 家注册表对比无新面孔。
+
+### 其他
+
+- 签名目录 v11（19 家 110 模型）；内置种子同步；PROVIDERS.md 重新生成（42 家）。
+
 ## [v0.1.46] - 2026-12-17
 
 每周扫描 #10：免费池轮换与注册表真实性维护。内置厂商仍为 41 家（构成不变），网关与路由逻辑零改动。

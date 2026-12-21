@@ -28,3 +28,11 @@ providers:
         context_window: 1048576
         price_in: 0
         price_out: 0
+      # 2026-12-21 扫描 #11：qwen3.6-35b-a3b 与 gemma-4-26b-a4b
+      # 匿名实测 200（两条免费车道），新登记。
+      - id: qwen3.6-35b-a3b
+        price_in: 0
+        price_out: 0
+      - id: gemma-4-26b-a4b
+        price_in: 0
+        price_out: 0
