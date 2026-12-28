@@ -45,8 +45,17 @@ providers:
     # isFree 切片且重试拿到 200，重新登记。新面孔
     # prime-intellect/intellect-4:free 在切片里但整轮探测全部 429
     # （无一次 200，也无历史验证），本轮不登记、下轮复核。
+    # 2026-12-28 每周扫描 #12 全量复核：nvidia/nemotron-3-ultra-
+    # 550b-a55b:free 已从 isFree 切片消失且 chat 回
+    # unavailable_model——删掉（免费池常客也会走）；particle-1:free
+    # 与 reflection/beam-contributor（beam 家族以无后缀的新 id 回归，
+    # 直连匿名 200）登记。prime-intellect/intellect-4:free 连续
+    # 第二周全 429（仍无一次 200），继续不登记。
     # stealth/glyph-cluster（isFree、无 :free 后缀）维持只在
-    # 签名目录里登记的现况。
+    # 签名目录里登记的现况；scaledown/toolcall:free 是纯工具模型
+    # （无 tools 数组的普通对话 400）、~recursive/flint-latest:free
+    # 与 ~z-ai/glm-latest:free 匿名即 PAID_MODEL_AUTH_REQUIRED，
+    # 都不登记。
       - id: kilo-auto/free
         price_in: 0
         price_out: 0
@@ -59,9 +68,6 @@ providers:
       - id: nvidia/nemotron-3.5-lightning:free
         price_in: 0
         price_out: 0
-      - id: nvidia/nemotron-3-ultra-550b-a55b:free
-        price_in: 0
-        price_out: 0
       - id: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free
         price_in: 0
         price_out: 0
@@ -72,5 +78,11 @@ providers:
         price_in: 0
         price_out: 0
       - id: upstage/solar-mini-4-5-free
+        price_in: 0
+        price_out: 0
+      - id: particle-ai/particle-1:free
+        price_in: 0
+        price_out: 0
+      - id: reflection/beam-contributor
         price_in: 0
         price_out: 0

@@ -1,6 +1,6 @@
 {
-  "version": 11,
-  "generated_at": 1797858658,
+  "version": 12,
+  "generated_at": 1798463147,
   "providers": {
     "sambanova": {
       "models": [
@@ -106,7 +106,8 @@
         {"id": "nvidia/nemotron-3.5-lightning:free", "ctx_len": 1000000, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
         {"id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", "ctx_len": 256000, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
         {"id": "openrouter/free", "ctx_len": 200000, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
-        {"id": "recursive/flint-v1.1:free", "ctx_len": 262144, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0}
+        {"id": "recursive/flint-v1.1:free", "ctx_len": 262144, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "particle-ai/particle-1:free", "ctx_len": 1048576, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0}
       ]
     },
     "huggingface": {
@@ -119,7 +120,6 @@
     },
     "kilo": {
       "models": [
-        {"id": "nvidia/nemotron-3-ultra-550b-a55b:free", "status": "probation", "capability": 82, "price_in": 0, "price_out": 0},
         {"id": "nvidia/nemotron-3.5-super-vl:free", "status": "probation", "capability": 76, "price_in": 0, "price_out": 0},
         {"id": "liquid/lfm-3-1.7b:free", "ctx_len": 262144, "status": "probation", "capability": 45, "price_in": 0, "price_out": 0},
         {"id": "kilo-auto/free", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
@@ -128,7 +128,9 @@
         {"id": "openrouter/free", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
         {"id": "recursive/flint-v1.1:free", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
         {"id": "stealth/glyph-cluster", "status": "probation", "capability": 0},
-        {"id": "upstage/solar-mini-4-5-free", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0}
+        {"id": "upstage/solar-mini-4-5-free", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "particle-ai/particle-1:free", "ctx_len": 1048576, "status": "probation", "capability": 0, "price_in": 0, "price_out": 0},
+        {"id": "reflection/beam-contributor", "status": "probation", "capability": 0, "price_in": 0, "price_out": 0}
       ]
     },
     "agnes": {

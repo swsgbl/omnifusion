@@ -2,6 +2,29 @@
 
 本文件记录用户可感知的变更；格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号语义化（SemVer）。
 
+## [v0.1.48] - 2026-12-28
+
+每周扫描 #12：免费池轮换。内置厂商仍为 42 家（构成不变），网关与路由逻辑零改动。
+> EN: Weekly scan #12: free-pool rotation. Still 42 built-in providers (composition unchanged); gateway and routing logic untouched.
+
+### 免费池轮换（全部当日实测）
+
+- **Kilo**：nvidia/nemotron-3-ultra-550b-a55b:free 已从 isFree 切片消失且 chat 回 unavailable_model——删掉（免费池常客也会下架）；particle-ai/particle-1:free 回归且直连匿名 200——重新登记；reflection/beam-contributor——beam 家族以无后缀新 id 回归（直连匿名 200）——新登记。prime-intellect/intellect-4:free 连续第二周整轮 429（仍无一次 200），继续不登记、下轮复核。
+- **Gemini**：官方 models 文档新直证 gemini-helium（注意 model code 无 4- 前缀；1M ctx，与 Carbon/Neon 同列 Gemini 4 家族），按 AI Studio flash 档口径登记；gemini-4-argon 已官方弃用（自动路由到 carbon，不在册无需动作）。
+- **OpenRouter**：particle-ai/particle-1:free 回归 live :free 名单，签名目录 curated 块同步补回。
+- **零漂移**：NVIDIA 在册 13 个全部健在、无新对话模型；sambanova/gonka/llm7/requesty/moark 与上周完全一致（requesty 免费 4 件套原样健在、moark 11 个锚点全部在列）。
+
+### 观察名单（核查后维持不收录）
+
+- **Fortytwo**：API 端点真实（OpenAI 兼容、401 规范报错），但免费层说明仍全在登录墙后（/pricing /docs 均重定向登录页）——继续观察。
+- freellm.net（12-28 更新）开始把 AMD Token Factory 列为免费厂商（"1 credit/day，前 14 天 5/day"）——与我们 v0.1.45 的登记方向一致，但其数字仍非 AMD 官方来源（官方文档在登录墙后），amd.yaml 注记维持不变。
+- 智谱「GLM-5.3-Flash 1 亿 tokens」为一次性总额度（非持续免费层，glm-4.5/4.7-flash 完全免费的既有登记不变）；百炼 7000 万 tokens 为 90 天新用户赠额——均不构成新登记。
+- 「福利站/中转站」类（ai-coding-welfare 汇总）属逆向代理站，维持一律不收。
+
+### 其他
+
+- 签名目录 v12（19 家 112 模型）；内置种子同步；PROVIDERS.md 重新生成。
+
 ## [v0.1.47] - 2026-12-21
 
 每周扫描 #11：新增厂商模力方舟（Gitee AI / moark.com），内置厂商 41 → 42；免费池轮换。网关与路由逻辑零改动。

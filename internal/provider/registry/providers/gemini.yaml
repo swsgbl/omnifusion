@@ -39,6 +39,13 @@ providers:
         context_window: 1048576
         price_in: 0
         price_out: 0
+      # 2026-12-28 扫描 #12：官方 models 文档新直证 gemini-helium
+      #（注意 model code 无 4- 前缀，1M ctx，与 Carbon/Neon 同列
+      # Gemini 4 家族），按 AI Studio flash 档口径登记。
+      - id: gemini-helium
+        context_window: 1048576
+        price_in: 0
+        price_out: 0
       - id: gemini-3.8-flash
         context_window: 1048576
         price_in: 0
